@@ -20,6 +20,7 @@ class SettingsScreen extends StatelessWidget {
     required this.onThemeMode,
     required this.accent,
     required this.onAccent,
+    this.engineVersion,
     this.onOpenCatalog,
   });
 
@@ -27,6 +28,9 @@ class SettingsScreen extends StatelessWidget {
   final ValueChanged<ThemeMode> onThemeMode;
   final AccentPreset accent;
   final ValueChanged<AccentPreset> onAccent;
+
+  /// Version of the Rust engine, or null if it is not available.
+  final String? engineVersion;
   final VoidCallback? onOpenCatalog;
 
   static const _rainbow = SweepGradient(colors: [
@@ -100,6 +104,7 @@ class SettingsScreen extends StatelessWidget {
         GroupedList(rows: [
           GroupRow(title: 'Storage', trailing: Text('Only on this device', style: s.caption)),
           GroupRow(title: 'Version', trailing: Text('0.1.0', style: s.caption)),
+          GroupRow(title: 'Engine', trailing: Text(engineVersion == null ? 'not available' : 'Rust $engineVersion', style: s.caption)),
           if (onOpenCatalog != null) GroupRow(title: 'Component catalog', onTap: onOpenCatalog),
         ]),
       ],

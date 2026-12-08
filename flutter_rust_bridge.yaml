@@ -1,0 +1,4 @@
+# Regenerate with: flutter_rust_bridge_codegen generate
+rust_input: crate::api
+rust_root: native/
+dart_output: lib/native/

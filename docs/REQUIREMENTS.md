@@ -19,7 +19,7 @@ Source of truth for the project's progress. Updated in the same commit that impl
 | # | Requirement | Status |
 |---|---|---|
 | R0 | Base: style, blocks, Library, Settings | 🟢 Done |
-| R1 | Isolated Rust bridge | ⚪ Pending (plan ready) |
+| R1 | Isolated Rust bridge | 🟢 Done |
 | R2 | Local storage in Rust | ⚪ Pending |
 | R3 | Create and edit manga | ⚪ Pending |
 | R4 | Manga view and chapter list | ⚪ Pending |
@@ -52,16 +52,16 @@ Source of truth for the project's progress. Updated in the same commit that impl
 ---
 
 ## R1 · Isolated Rust bridge
-**Status:** ⚪ Pending (plan ready for approval) · **Commit:** —
+**Status:** 🟢 Done · **Commit:** `R1: Isolated Rust bridge`
 
 **What:** add Rust with flutter_rust_bridge, enclosed in `native/` (Rust) and `lib/native/` (what Flutter sees). A single function, `engineVersion()`, to check that it works.
 
 **Acceptance criteria**
-- [ ] `flutter run` builds Rust and Flutter with no extra manual steps
-- [ ] Settings › Information shows "Engine: Rust x.y.z"
-- [ ] No block nor `lib/base/` imports `lib/native/` (new rule in `check_rules`)
-- [ ] Without Rust available (web), the app works and shows "Engine: not available"
-- [ ] flutter_rust_bridge listed as the first approved package in `README.md`
+- [x] `flutter run` builds Rust and Flutter with no extra manual steps
+- [x] Settings › Information shows "Engine: Rust x.y.z"
+- [x] No block nor `lib/base/` imports `lib/native/` (new rule in `check_rules`)
+- [x] Without Rust available (web), the app works and shows "Engine: not available"
+- [x] flutter_rust_bridge listed as the first approved package in `README.md`
 
 **Files:** `pubspec.yaml`, `native/` (new), `lib/native/engine.dart` (new), `lib/screens/settings_screen.dart`, `tool/check_rules.dart`, `README.md`
 

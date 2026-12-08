@@ -56,7 +56,10 @@ class _AppScrollBehavior extends MaterialScrollBehavior {
 }
 
 class MangaApp extends StatefulWidget {
-  const MangaApp({super.key});
+  const MangaApp({super.key, this.engineVersion});
+
+  /// Version of the Rust engine, or null if it is not available.
+  final String? engineVersion;
 
   @override
   State<MangaApp> createState() => _MangaAppState();
@@ -99,7 +102,7 @@ class _MangaAppState extends State<MangaApp> {
             ),
           );
         },
-        home: AppShell(settings: _settings),
+        home: AppShell(settings: _settings, engineVersion: widget.engineVersion),
       ),
     );
   }
@@ -107,9 +110,10 @@ class _MangaAppState extends State<MangaApp> {
 
 /// Main navigation: tabs + floating bar.
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.settings});
+  const AppShell({super.key, required this.settings, this.engineVersion});
 
   final AppSettings settings;
+  final String? engineVersion;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -159,6 +163,7 @@ class _AppShellState extends State<AppShell> {
           onThemeMode: (m) => settings.mode = m,
           accent: settings.accent,
           onAccent: (a) => settings.accent = a,
+          engineVersion: widget.engineVersion,
           onOpenCatalog: () => setState(() => _catalog = true),
         ),
     };
