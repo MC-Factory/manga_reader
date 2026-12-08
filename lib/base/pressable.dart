@@ -1,6 +1,6 @@
 // BASE · Pressable
-// Comportamiento de toque compartido: encoge un poco al presionar y
-// expone semántica de botón. No dibuja nada; el bloque decide cómo se ve.
+// Shared touch behavior: shrinks slightly when pressed and exposes
+// button semantics. It draws nothing; the block decides how it looks.
 
 import 'package:flutter/widgets.dart';
 

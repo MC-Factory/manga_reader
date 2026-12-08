@@ -1,5 +1,5 @@
-// BLOQUE · GroupedList
-// Lista agrupada en un panel (estilo ajustes / capítulos).
+// BLOCK · GroupedList
+// List grouped in a panel (settings / chapters style).
 
 import 'package:flutter/material.dart';
 
@@ -21,11 +21,11 @@ class GroupRow {
   final String? subtitle;
   final Widget? leading;
 
-  /// Texto o widget a la derecha (valor, icono, acción).
+  /// Text or widget on the right (value, icon, action).
   final Widget? trailing;
   final VoidCallback? onTap;
 
-  /// Título en gris (por ejemplo, capítulo ya leído).
+  /// Title in gray (for example, a chapter already read).
   final bool dimmed;
   final bool chevron;
 }

@@ -1,6 +1,6 @@
-// PANTALLA · Catálogo de componentes
-// Muestra cada bloque por separado, como guía viva de estilos.
-// Al cambiar un bloque, se revisa aquí sin navegar por la app.
+// SCREEN · Component catalog
+// Shows each block separately, as a living style guide.
+// After changing a block, review it here without navigating the app.
 
 import 'package:flutter/material.dart';
 
@@ -52,42 +52,42 @@ class _CatalogScreenState extends State<CatalogScreen> {
         if (widget.onBack != null)
           Align(
             alignment: Alignment.centerLeft,
-            child: CircleIconButton(icon: Icons.chevron_left_rounded, semanticLabel: 'Volver', filled: true, onPressed: widget.onBack),
+            child: CircleIconButton(icon: Icons.chevron_left_rounded, semanticLabel: 'Back', filled: true, onPressed: widget.onBack),
           ),
         SizedBox(height: s.s3),
-        const LargeTitle('Componentes', subtitle: 'Cada bloque es independiente y toma su estilo de Style.'),
+        const LargeTitle('Components', subtitle: 'Each block is independent and takes its style from Style.'),
         block('BlockButton', Wrap(spacing: s.s2, runSpacing: s.s2, children: [
-          BlockButton(label: 'Primario', onPressed: () {}),
-          BlockButton(label: 'Secundario', kind: BlockButtonKind.secondary, onPressed: () {}),
-          BlockButton(label: 'Texto', kind: BlockButtonKind.plain, onPressed: () {}),
-          const BlockButton(label: 'Deshabilitado', onPressed: null),
+          BlockButton(label: 'Primary', onPressed: () {}),
+          BlockButton(label: 'Secondary', kind: BlockButtonKind.secondary, onPressed: () {}),
+          BlockButton(label: 'Text', kind: BlockButtonKind.plain, onPressed: () {}),
+          const BlockButton(label: 'Disabled', onPressed: null),
         ])),
         block('CircleIconButton', Row(children: [
-          CircleIconButton(icon: Icons.add_rounded, semanticLabel: 'Agregar', onPressed: () {}),
-          CircleIconButton(icon: Icons.filter_list_rounded, semanticLabel: 'Filtro', filled: true, onPressed: () {}),
-          CircleIconButton(icon: Icons.edit_outlined, semanticLabel: 'Editar', active: true, onPressed: () {}),
+          CircleIconButton(icon: Icons.add_rounded, semanticLabel: 'Add', onPressed: () {}),
+          CircleIconButton(icon: Icons.filter_list_rounded, semanticLabel: 'Filter', filled: true, onPressed: () {}),
+          CircleIconButton(icon: Icons.edit_outlined, semanticLabel: 'Edit', active: true, onPressed: () {}),
         ])),
         block('Segmented', Segmented<int>(
-          options: const [SegmentOption(0, 'Manga'), SegmentOption(1, 'Occidental'), SegmentOption(2, 'Scroll')],
+          options: const [SegmentOption(0, 'Manga'), SegmentOption(1, 'Western'), SegmentOption(2, 'Scroll')],
           value: _seg,
           onChanged: (v) => setState(() => _seg = v),
         )),
         block('ChipBar', SizedBox(height: 44, child: ChipBar<String>(
-          options: const [ChipOption('a', 'Todo'), ChipOption('b', 'Favoritos'), ChipOption('c', 'Leyendo'), ChipOption('d', 'Pendientes')],
+          options: const [ChipOption('a', 'All'), ChipOption('b', 'Favorites'), ChipOption('c', 'Reading'), ChipOption('d', 'To read')],
           value: _chip,
           onChanged: (v) => setState(() => _chip = v),
         ))),
         block('SearchField', SearchField(onChanged: (_) {})),
-        block('Surface', Surface(padding: EdgeInsets.all(s.s4), child: Text('Panel plano', style: s.body))),
+        block('Surface', Surface(padding: EdgeInsets.all(s.s4), child: Text('Flat panel', style: s.body))),
         block('GroupedList', GroupedList(rows: [
-          GroupRow(title: 'Capítulo 3', subtitle: '24 págs', onTap: () {}),
-          GroupRow(title: 'Capítulo 2', subtitle: '20 págs', dimmed: true, trailing: Icon(Icons.check_rounded, size: 18, color: s.muted), onTap: () {}),
-          GroupRow(title: 'Versión', trailing: Text('0.1.0', style: s.caption)),
+          GroupRow(title: 'Chapter 3', subtitle: '24 pages', onTap: () {}),
+          GroupRow(title: 'Chapter 2', subtitle: '20 pages', dimmed: true, trailing: Icon(Icons.check_rounded, size: 18, color: s.muted), onTap: () {}),
+          GroupRow(title: 'Version', trailing: Text('0.1.0', style: s.caption)),
         ])),
         block('CoverCard', Row(children: [
-          Expanded(child: CoverCard(title: 'Kuro Neko', subtitle: 'Cap. 5', placeholderColor: const Color(0xFFF0D9C8), onTap: () {})),
+          Expanded(child: CoverCard(title: 'Kuro Neko', subtitle: 'Ch. 5', placeholderColor: const Color(0xFFF0D9C8), onTap: () {})),
           SizedBox(width: s.s3),
-          Expanded(child: CoverCard(title: 'Umi to Kaze', subtitle: 'Cap. 48', placeholderColor: const Color(0xFFC6E3E0), onTap: () {})),
+          Expanded(child: CoverCard(title: 'Umi to Kaze', subtitle: 'Ch. 48', placeholderColor: const Color(0xFFC6E3E0), onTap: () {})),
         ])),
         block('ProgressLine', Column(children: [
           const ProgressLine(value: 0.35),
@@ -101,17 +101,17 @@ class _CatalogScreenState extends State<CatalogScreen> {
         )),
         block('PageThumb', Row(children: [
           for (var i = 1; i <= 3; i++) ...[
-            Expanded(child: PageThumb(number: i, tag: i == 1 ? 'Primera' : (i == 3 ? 'Última' : null), selected: _page == i, onTap: () => setState(() => _page = i))),
+            Expanded(child: PageThumb(number: i, tag: i == 1 ? 'First' : (i == 3 ? 'Last' : null), selected: _page == i, onTap: () => setState(() => _page = i))),
             if (i < 3) SizedBox(width: s.s2),
           ],
         ])),
-        block('Notice', const Notice('Capítulo 5 guardado.')),
+        block('Notice', const Notice('Chapter 5 saved.')),
         block('FloatingTabBar', Center(child: FloatingTabBar(
           items: const [
-            TabItem(Icons.auto_stories_outlined, 'Biblioteca'),
-            TabItem(Icons.home_outlined, 'Inicio'),
-            TabItem(Icons.add_box_outlined, 'Crear'),
-            TabItem(Icons.tune_rounded, 'Configuración'),
+            TabItem(Icons.auto_stories_outlined, 'Library'),
+            TabItem(Icons.home_outlined, 'Home'),
+            TabItem(Icons.add_box_outlined, 'Create'),
+            TabItem(Icons.tune_rounded, 'Settings'),
           ],
           index: _tab,
           onChanged: (i) => setState(() => _tab = i),

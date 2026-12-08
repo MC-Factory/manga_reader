@@ -1,6 +1,6 @@
-// BLOQUE · CircleIconButton
-// Botón redondo solo con icono. `semanticLabel` es obligatorio
-// para que los lectores de pantalla sepan qué hace.
+// BLOCK · CircleIconButton
+// Round icon-only button. `semanticLabel` is required
+// so screen readers know what it does.
 
 import 'package:flutter/widgets.dart';
 
@@ -22,10 +22,10 @@ class CircleIconButton extends StatelessWidget {
   final String semanticLabel;
   final VoidCallback? onPressed;
 
-  /// Muestra el estado activo con el color principal.
+  /// Shows the active state with the accent color.
   final bool active;
 
-  /// Fondo de superficie con línea fina (botón flotante).
+  /// Surface background with a thin line (floating button).
   final bool filled;
   final double size;
 

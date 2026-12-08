@@ -1,5 +1,5 @@
-// BLOQUE · ChipBar
-// Fila horizontal de filtros. Uno seleccionado a la vez.
+// BLOCK · ChipBar
+// Horizontal row of filters. One selected at a time.
 
 import 'package:flutter/widgets.dart';
 

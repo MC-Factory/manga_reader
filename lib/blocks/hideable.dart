@@ -1,6 +1,6 @@
-// BLOQUE · Hideable
-// Muestra u oculta controles flotantes con un deslizamiento suave
-// (como un reproductor de video). Al ocultarse no reciben toques.
+// BLOCK · Hideable
+// Shows or hides floating controls with a smooth slide
+// (like a video player). While hidden they receive no touches.
 
 import 'package:flutter/widgets.dart';
 

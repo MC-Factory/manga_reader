@@ -1,6 +1,6 @@
-// PANTALLA · Configuración
-// Compone bloques: LargeTitle, SectionLabel, Surface, Segmented,
-// SwatchPicker, GroupedList. Cambia tema y color principal vía callbacks.
+// SCREEN · Settings
+// Composes blocks: LargeTitle, SectionLabel, Surface, Segmented,
+// SwatchPicker, GroupedList. Changes theme and accent color via callbacks.
 
 import 'package:flutter/material.dart';
 
@@ -35,22 +35,22 @@ class SettingsScreen extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.fromLTRB(s.s4, pad.top + s.s4, s.s4, pad.bottom + 100),
       children: [
-        const LargeTitle('Configuración'),
-        const SectionLabel('Apariencia'),
+        const LargeTitle('Settings'),
+        const SectionLabel('Appearance'),
         Surface(
           padding: const EdgeInsets.all(6),
           child: Segmented<ThemeMode>(
             options: const [
-              SegmentOption(ThemeMode.system, 'Sistema'),
-              SegmentOption(ThemeMode.light, 'Claro'),
-              SegmentOption(ThemeMode.dark, 'Oscuro'),
+              SegmentOption(ThemeMode.system, 'System'),
+              SegmentOption(ThemeMode.light, 'Light'),
+              SegmentOption(ThemeMode.dark, 'Dark'),
             ],
             value: themeMode,
             onChanged: onThemeMode,
           ),
         ),
         SizedBox(height: s.s5),
-        const SectionLabel('Color principal'),
+        const SectionLabel('Accent color'),
         Surface(
           padding: EdgeInsets.symmetric(horizontal: s.s2, vertical: s.s1),
           child: SwatchPicker(
@@ -60,11 +60,11 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
         SizedBox(height: s.s5),
-        const SectionLabel('Información'),
+        const SectionLabel('Information'),
         GroupedList(rows: [
-          GroupRow(title: 'Almacenamiento', trailing: Text('Solo en este dispositivo', style: s.caption)),
-          GroupRow(title: 'Versión', trailing: Text('0.1.0', style: s.caption)),
-          if (onOpenCatalog != null) GroupRow(title: 'Catálogo de componentes', onTap: onOpenCatalog),
+          GroupRow(title: 'Storage', trailing: Text('Only on this device', style: s.caption)),
+          GroupRow(title: 'Version', trailing: Text('0.1.0', style: s.caption)),
+          if (onOpenCatalog != null) GroupRow(title: 'Component catalog', onTap: onOpenCatalog),
         ]),
       ],
     );

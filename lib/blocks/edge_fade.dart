@@ -1,6 +1,6 @@
-// BLOQUE · EdgeFade
-// Atenúa el contenido que pasa por debajo de las barras de arriba y abajo
-// (efecto de borde al hacer scroll). Envuelve cualquier lista.
+// BLOCK · EdgeFade
+// Fades the content that passes under the top and bottom bars
+// (edge effect while scrolling). Wraps any list.
 
 import 'package:flutter/widgets.dart';
 

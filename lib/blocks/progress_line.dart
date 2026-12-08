@@ -1,6 +1,6 @@
-// BLOQUE · ProgressLine
-// Barra de progreso fina. `reverse` la llena de derecha a izquierda
-// (lectura estilo manga).
+// BLOCK · ProgressLine
+// Thin progress bar. `reverse` fills it from right to left
+// (manga-style reading).
 
 import 'package:flutter/widgets.dart';
 
@@ -9,7 +9,7 @@ import '../base/style.dart';
 class ProgressLine extends StatelessWidget {
   const ProgressLine({super.key, required this.value, this.reverse = false, this.height = 4});
 
-  /// 0.0 a 1.0
+  /// 0.0 to 1.0
   final double value;
   final bool reverse;
   final double height;

@@ -1,6 +1,6 @@
-// PANTALLA · Biblioteca
-// Compone bloques: SearchField, CircleIconButton, ChipBar, CoverCard, EdgeFade.
-// No contiene estilos propios: todo viene de los bloques y de Style.
+// SCREEN · Library
+// Composes blocks: SearchField, CircleIconButton, ChipBar, CoverCard, EdgeFade.
+// Has no styles of its own: everything comes from the blocks and Style.
 
 import 'package:flutter/material.dart';
 
@@ -46,7 +46,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           child: EdgeFade(
             top: top + headerHeight,
             child: items.isEmpty
-                ? Center(child: Text('Sin resultados', style: s.caption.copyWith(fontSize: 14)))
+                ? Center(child: Text('No results', style: s.caption.copyWith(fontSize: 14)))
                 : GridView.builder(
                     padding: EdgeInsets.fromLTRB(s.s4, top + headerHeight + s.s4, s.s4, pad.bottom + 100),
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -58,7 +58,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     itemCount: items.length,
                     itemBuilder: (_, i) => CoverCard(
                       title: items[i].title,
-                      subtitle: 'Cap. ${items[i].current}',
+                      subtitle: 'Ch. ${items[i].current}',
                       placeholderColor: items[i].color,
                       onTap: widget.onOpenManga == null ? null : () => widget.onOpenManga!(items[i]),
                     ),
@@ -73,11 +73,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
             children: [
               Row(
                 children: [
-                  Expanded(child: SearchField(onChanged: (v) => setState(() => _query = v), semanticLabel: 'Buscar en la biblioteca')),
+                  Expanded(child: SearchField(onChanged: (v) => setState(() => _query = v), semanticLabel: 'Search the library')),
                   SizedBox(width: s.s2),
                   CircleIconButton(
                     icon: Icons.filter_list_rounded,
-                    semanticLabel: 'Filtros',
+                    semanticLabel: 'Filters',
                     filled: true,
                     active: _filters,
                     size: 48,
@@ -87,7 +87,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     }),
                   ),
                   SizedBox(width: s.s1),
-                  CircleIconButton(icon: Icons.add_rounded, semanticLabel: 'Agregar manga', filled: true, size: 48, onPressed: widget.onAdd),
+                  CircleIconButton(icon: Icons.add_rounded, semanticLabel: 'Add manga', filled: true, size: 48, onPressed: widget.onAdd),
                 ],
               ),
               if (_filters) ...[

@@ -1,12 +1,12 @@
-// BASE · Estilo
-// Única fuente de colores, tamaños, radios, espacios y tipografía.
-// Los bloques leen de aquí con `Style.of(context)`. Si no hay un `Style`
-// arriba en el árbol, se usa el estilo claro por defecto, así un bloque
-// funciona solo, sin depender de nada más.
+// BASE · Style
+// Single source of colors, sizes, radii, spacing and typography.
+// Blocks read from here with `Style.of(context)`. If there is no `Style`
+// above in the tree, the default light style is used, so a block
+// works on its own, without depending on anything else.
 
 import 'package:flutter/widgets.dart';
 
-/// Colores principales disponibles (variante clara y oscura).
+/// Available accent colors (light and dark variants).
 class AccentPreset {
   const AccentPreset(this.id, this.name, this.light, this.dark);
 
@@ -17,11 +17,11 @@ class AccentPreset {
 
   Color resolve(Brightness b) => b == Brightness.dark ? dark : light;
 
-  static const blue = AccentPreset('blue', 'Azul', Color(0xFF007AFF), Color(0xFF0A84FF));
-  static const pink = AccentPreset('pink', 'Rosa', Color(0xFFFF2D55), Color(0xFFFF375F));
-  static const green = AccentPreset('green', 'Verde', Color(0xFF28A745), Color(0xFF30D158));
-  static const orange = AccentPreset('orange', 'Naranja', Color(0xFFF57C00), Color(0xFFFF9F0A));
-  static const purple = AccentPreset('purple', 'Morado', Color(0xFFAF52DE), Color(0xFFBF5AF2));
+  static const blue = AccentPreset('blue', 'Blue', Color(0xFF007AFF), Color(0xFF0A84FF));
+  static const pink = AccentPreset('pink', 'Pink', Color(0xFFFF2D55), Color(0xFFFF375F));
+  static const green = AccentPreset('green', 'Green', Color(0xFF28A745), Color(0xFF30D158));
+  static const orange = AccentPreset('orange', 'Orange', Color(0xFFF57C00), Color(0xFFFF9F0A));
+  static const purple = AccentPreset('purple', 'Purple', Color(0xFFAF52DE), Color(0xFFBF5AF2));
 
   static const all = [blue, pink, green, orange, purple];
 }
@@ -62,7 +62,7 @@ class StyleData {
         accent: accent,
       );
 
-  // ---- Colores ----
+  // ---- Colors ----
   final Brightness brightness;
   final Color bg;
   final Color fg;
@@ -75,20 +75,20 @@ class StyleData {
 
   bool get isDark => brightness == Brightness.dark;
 
-  /// Texto e iconos sobre el color principal: negro o blanco según contraste.
+  /// Text and icons on the accent color: black or white depending on contrast.
   Color get onAccent => accent.computeLuminance() > 0.45 ? const Color(0xFF111113) : const Color(0xFFFFFFFF);
 
-  /// Relleno suave para estados "activos" sin color principal.
+  /// Soft fill for "active" states without the accent color.
   Color get soft => isDark ? const Color(0x24FFFFFF) : const Color(0x12000000);
 
-  // ---- Tamaños ----
-  double get tap => 44; // área táctil mínima
+  // ---- Sizes ----
+  double get tap => 44; // minimum touch target
   double get rSmall => 12;
   double get rMedium => 20;
   double get rLarge => 26;
   double get rPill => 999;
 
-  // ---- Espacios ----
+  // ---- Spacing ----
   double get s1 => 4;
   double get s2 => 8;
   double get s3 => 12;
@@ -96,7 +96,7 @@ class StyleData {
   double get s5 => 24;
   double get s6 => 32;
 
-  // ---- Tipografía ----
+  // ---- Typography ----
   TextStyle get largeTitle => TextStyle(fontFamily: fontFamily, fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -0.6, color: fg, height: 1.15);
   TextStyle get title => TextStyle(fontFamily: fontFamily, fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: fg, height: 1.15);
   TextStyle get body => TextStyle(fontFamily: fontFamily, fontSize: 16, fontWeight: FontWeight.w400, color: fg, height: 1.3);
@@ -131,7 +131,7 @@ class StyleData {
   int get hashCode => Object.hash(brightness, accent, fontFamily);
 }
 
-/// Pone un estilo a disposición de todo lo que esté debajo.
+/// Makes a style available to everything below it.
 class Style extends InheritedWidget {
   const Style({super.key, required this.data, required super.child});
 

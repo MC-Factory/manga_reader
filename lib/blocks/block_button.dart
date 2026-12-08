@@ -1,8 +1,8 @@
-// BLOQUE · BlockButton
-// Botón con texto (e icono opcional).
-//   primary   → relleno con el color principal
-//   secondary → relleno suave
-//   plain     → solo texto en color principal
+// BLOCK · BlockButton
+// Button with text (and optional icon).
+//   primary   → filled with the accent color
+//   secondary → soft fill
+//   plain     → text only, in the accent color
 
 import 'package:flutter/widgets.dart';
 

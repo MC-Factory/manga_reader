@@ -1,6 +1,6 @@
-// BLOQUE · PageThumb
-// Miniatura de página numerada, con etiqueta opcional (Primera, Última)
-// y anillo cuando está seleccionada.
+// BLOCK · PageThumb
+// Numbered page thumbnail, with optional tag (First, Last)
+// and a ring when selected.
 
 import 'package:flutter/widgets.dart';
 
@@ -38,7 +38,7 @@ class PageThumb extends StatelessWidget {
     return Pressable(
       onPressed: onTap,
       selected: selected,
-      semanticLabel: 'Página $number${tag != null ? ', $tag' : ''}',
+      semanticLabel: 'Page $number${tag != null ? ', $tag' : ''}',
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         height: height,

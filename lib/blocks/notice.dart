@@ -1,5 +1,5 @@
-// BLOQUE · Notice
-// Aviso breve en el color principal (por ejemplo, "Capítulo guardado").
+// BLOCK · Notice
+// Short notice in the accent color (for example, "Chapter saved").
 
 import 'package:flutter/widgets.dart';
 

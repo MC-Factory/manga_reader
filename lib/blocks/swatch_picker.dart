@@ -1,5 +1,5 @@
-// BLOQUE · SwatchPicker
-// Círculos de color; el elegido lleva un anillo.
+// BLOCK · SwatchPicker
+// Color circles; the selected one has a ring.
 
 import 'package:flutter/widgets.dart';
 

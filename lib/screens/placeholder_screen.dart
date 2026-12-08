@@ -1,5 +1,5 @@
-// PANTALLA · Pendiente
-// Marcador para pantallas que aún no se construyen (Inicio, Crear).
+// SCREEN · Placeholder
+// Stand-in for screens that are not built yet (Home, Create).
 
 import 'package:flutter/widgets.dart';
 

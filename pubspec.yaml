@@ -1,5 +1,5 @@
 name: manga_reader
-description: Lector de manga multiplataforma construido con building blocks independientes.
+description: Cross-platform manga reader built with independent building blocks.
 publish_to: "none"
 version: 0.1.0+1
 
@@ -7,9 +7,9 @@ environment:
   sdk: ">=3.5.0 <4.0.0"
   flutter: ">=3.27.0"
 
-# Regla del proyecto: sin paquetes externos.
-# Si alguno se vuelve imprescindible (por ejemplo para PDF), se aísla
-# dentro de UN solo bloque propio y se documenta en README.md.
+# Project rule: no external packages.
+# If one becomes essential (for example, for PDF), it is isolated
+# inside ONE block of our own and documented in README.md.
 dependencies:
   flutter:
     sdk: flutter

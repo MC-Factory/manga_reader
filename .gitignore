@@ -12,11 +12,11 @@ build/
 *.iml
 .vscode/
 
-# SO
+# OS
 .DS_Store
 Thumbs.db
 
-# Plataformas: artefactos generados
+# Platforms: generated artifacts
 **/ios/Pods/
 **/ios/.symlinks/
 **/android/.gradle/

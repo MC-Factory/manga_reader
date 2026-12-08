@@ -1,5 +1,5 @@
-// BLOQUE · SearchField
-// Campo de búsqueda en pastilla. `trailing` admite acciones (filtro, +).
+// BLOCK · SearchField
+// Pill-shaped search field.
 
 import 'package:flutter/material.dart';
 
@@ -10,8 +10,8 @@ class SearchField extends StatelessWidget {
     super.key,
     required this.onChanged,
     this.controller,
-    this.placeholder = 'Buscar',
-    this.semanticLabel = 'Buscar',
+    this.placeholder = 'Search',
+    this.semanticLabel = 'Search',
   });
 
   final ValueChanged<String> onChanged;

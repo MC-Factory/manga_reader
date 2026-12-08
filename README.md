@@ -1,83 +1,89 @@
 # Manga Reader
 
-Lector de manga multiplataforma (iOS, Android, web y escritorio) hecho en Flutter.
-El diseño de referencia está en el canvas de Claude "Manga Reader".
+Cross-platform manga reader (iOS, Android, web and desktop) built with Flutter.
+The reference design is in the Claude canvas "Manga Reader".
 
-## Cómo empezar
+## Getting started
 
 ```bash
-# 1. Generar las carpetas de cada plataforma (no toca lib/ ni test/)
+# 1. Generate the platform folders (does not touch lib/ or test/)
 flutter create . --project-name manga_reader --platforms=android,ios,web,windows,macos,linux
 
-# 2. Ejecutar
+# 2. Run
 flutter run
 
-# 3. Verificar antes de cada commit
+# 3. Check before every commit
 dart run tool/check_rules.dart
 flutter analyze
 flutter test
 ```
 
-## Estructura
+## Requirements
+
+Progress is tracked in [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md): one requirement at a time, with an approved plan before implementing and one commit per requirement.
+
+## Structure
 
 ```
 lib/
-  base/      Fundamento compartido. Solo dos archivos y casi nunca cambian.
-    style.dart       Colores, tamaños, radios, espacios y tipografía (design tokens)
-    pressable.dart   Comportamiento de toque (encoger al presionar, semántica)
-  blocks/    Building blocks. Un archivo = un componente independiente.
-  screens/   Pantallas. Solo componen bloques.
-  data/      Datos (por ahora, de ejemplo).
-  app.dart   Raíz: tema, color principal y navegación entre pantallas.
+  base/      Shared foundation. Only two files, and they rarely change.
+    style.dart       Colors, sizes, radii, spacing and typography (design tokens)
+    pressable.dart   Touch behavior (shrink on press, semantics)
+  blocks/    Building blocks. One file = one independent component.
+  screens/   Screens. They only compose blocks.
+  data/      Data (sample data for now).
+  app.dart   Root: theme, accent color and navigation between screens.
 tool/
-  check_rules.dart   Verifica automáticamente las reglas de abajo.
+  check_rules.dart   Checks the import and package rules below automatically.
 ```
 
-No hay capas (ni repositorios, ni servicios, ni casos de uso). Hay **bloques** y **pantallas que los componen**.
+There are no layers (no repositories, services or use cases). There are **blocks** and **screens that compose them**.
 
-## Reglas del proyecto
+## Project rules
 
-1. **Un bloque = un archivo = un componente.** Si necesita una clase de datos propia (por ejemplo `GroupRow`), vive en el mismo archivo.
-2. **Un bloque solo importa Flutter y `lib/base/`.** Nunca otro bloque, una pantalla, `data/` ni `app.dart`. Así se puede cambiar, reemplazar o borrar sin romper otros bloques.
-3. **Un bloque no tiene lógica de negocio.** Recibe datos y avisa con callbacks (`onTap`, `onChanged`). No sabe qué es un manga ni dónde se guarda.
-4. **Todo lo visual sale de `Style`.** Ningún bloque escribe colores, radios o tamaños sueltos; los toma de `Style.of(context)`. Cambiar el estilo de la app = cambiar `base/style.dart`.
-5. **Un bloque funciona solo.** Si no hay `Style` arriba, usa el estilo claro por defecto. Se puede probar aislado.
-6. **Las pantallas no se conocen entre sí.** La navegación se decide en `app.dart` y llega a cada pantalla como callbacks.
-7. **Sin paquetes externos.** Solo Flutter. Si uno se vuelve imprescindible (por ejemplo, para leer PDF), se aísla en **un solo bloque** que lo envuelve, y se anota aquí abajo. Si mañana se cambia el paquete, solo cambia ese bloque.
-8. **Todo bloque nuevo se agrega al catálogo** (`screens/catalog_screen.dart`) para revisarlo sin navegar la app.
-9. **Accesible por defecto:** áreas táctiles de 44 px como mínimo, `semanticLabel` en botones con solo icono, contraste suficiente (el texto sobre el color principal se elige solo: negro o blanco).
+1. **One block = one file = one component.** If it needs its own data class (for example `GroupRow`), it lives in the same file.
+2. **A block only imports Flutter and `lib/base/`.** Never another block, a screen, `data/` or `app.dart`. That way it can be changed, replaced or deleted without breaking other blocks.
+3. **A block has no business logic.** It receives data and reports through callbacks (`onTap`, `onChanged`). It does not know what a manga is or where it is stored.
+4. **Everything visual comes from `Style`.** No block writes loose colors, radii or sizes; it takes them from `Style.of(context)`. Changing the app's style = changing `base/style.dart`.
+5. **A block works on its own.** If there is no `Style` above it, it uses the default light style. It can be tested in isolation.
+6. **Screens do not know each other.** Navigation is decided in `app.dart` and reaches each screen as callbacks.
+7. **No external packages.** Only Flutter. If one becomes essential (for example, to read PDFs), it is isolated in **a single block** that wraps it, and listed below. If the package changes tomorrow, only that block changes.
+8. **Every new block is added to the catalog** (`screens/catalog_screen.dart`) so it can be reviewed without navigating the app.
+9. **Accessible by default:** touch targets of at least 44 px, `semanticLabel` on icon-only buttons, sufficient contrast (text on the accent color is chosen automatically: black or white).
+10. **Everything in English:** code, comments, app text, documents, file names and commit messages.
+11. **Project documents live inside the project:** `README.md` at the root, the rest in `docs/`.
 
-### Cambiar algo sin romper el proyecto
+### Changing something without breaking the project
 
-| Quiero cambiar…                   | Toco solo…                          |
-|-----------------------------------|-------------------------------------|
-| Un color, radio, tamaño o fuente  | `lib/base/style.dart`               |
-| Cómo se ve o se comporta un bloque| Su archivo en `lib/blocks/`         |
-| Qué bloques usa una pantalla      | Su archivo en `lib/screens/`        |
-| La navegación o las pestañas      | `lib/app.dart`                      |
+| I want to change…                  | I only touch…                |
+|------------------------------------|------------------------------|
+| A color, radius, size or font      | `lib/base/style.dart`        |
+| How a block looks or behaves       | Its file in `lib/blocks/`    |
+| Which blocks a screen uses         | Its file in `lib/screens/`   |
+| Navigation or tabs                 | `lib/app.dart`               |
 
-## Bloques disponibles
+## Available blocks
 
-| Bloque            | Para qué                                         |
-|-------------------|--------------------------------------------------|
-| `Surface`         | Panel plano con línea fina                       |
-| `BlockButton`     | Botón con texto: primario, secundario o de texto |
-| `CircleIconButton`| Botón redondo solo con icono                     |
-| `Segmented`       | Elegir una opción entre 2–4                      |
-| `ChipBar`         | Filtros horizontales                             |
-| `SearchField`     | Campo de búsqueda                                |
-| `FloatingTabBar`  | Barra inferior flotante de iconos                |
-| `GroupedList`     | Lista agrupada (ajustes, capítulos)              |
-| `SectionLabel`    | Título pequeño de sección                        |
-| `LargeTitle`      | Título grande de pantalla                        |
-| `CoverCard`       | Portada con título                               |
-| `ProgressLine`    | Barra de progreso (normal o invertida)           |
-| `SwatchPicker`    | Selector de color                                |
-| `PageThumb`       | Miniatura de página numerada                     |
-| `Notice`          | Aviso breve                                      |
-| `EdgeFade`        | Atenuar contenido bajo las barras                |
-| `Hideable`        | Mostrar/ocultar controles flotantes              |
+| Block             | What for                                   |
+|-------------------|--------------------------------------------|
+| `Surface`         | Flat panel with a thin line                |
+| `BlockButton`     | Text button: primary, secondary or plain   |
+| `CircleIconButton`| Round icon-only button                     |
+| `Segmented`       | Pick one option among 2–4                  |
+| `ChipBar`         | Horizontal filters                         |
+| `SearchField`     | Search field                               |
+| `FloatingTabBar`  | Floating bottom icon bar                   |
+| `GroupedList`     | Grouped list (settings, chapters)          |
+| `SectionLabel`    | Small section title                        |
+| `LargeTitle`      | Large screen title                         |
+| `CoverCard`       | Cover with title                           |
+| `ProgressLine`    | Progress bar (normal or reversed)          |
+| `SwatchPicker`    | Color picker                               |
+| `PageThumb`       | Numbered page thumbnail                    |
+| `Notice`          | Short notice                               |
+| `EdgeFade`        | Fade content under the bars                |
+| `Hideable`        | Show/hide floating controls                |
 
-## Paquetes externos aprobados
+## Approved external packages
 
-Ninguno por ahora.
+None for now.

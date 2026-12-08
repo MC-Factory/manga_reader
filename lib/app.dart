@@ -1,7 +1,7 @@
-// APP · Raíz
-// Guarda el tema y el color principal, entrega `Style` a todo el árbol
-// y arma la navegación principal. Es el único lugar que conoce todas
-// las pantallas; las pantallas no se conocen entre sí.
+// APP · Root
+// Holds the theme and accent color, provides `Style` to the whole tree
+// and builds the main navigation. It is the only place that knows all
+// the screens; screens do not know each other.
 
 import 'package:flutter/material.dart';
 
@@ -12,7 +12,7 @@ import 'screens/library_screen.dart';
 import 'screens/placeholder_screen.dart';
 import 'screens/settings_screen.dart';
 
-/// Preferencias de apariencia que cambian en vivo.
+/// Appearance preferences that change live.
 class AppSettings extends ChangeNotifier {
   ThemeMode _mode = ThemeMode.system;
   AccentPreset _accent = AccentPreset.blue;
@@ -89,7 +89,7 @@ class _MangaAppState extends State<MangaApp> {
   }
 }
 
-/// Navegación principal: pestañas + barra flotante.
+/// Main navigation: tabs + floating bar.
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.settings});
 
@@ -104,10 +104,10 @@ class _AppShellState extends State<AppShell> {
   bool _catalog = false;
 
   static const _tabs = [
-    TabItem(Icons.auto_stories_outlined, 'Biblioteca'),
-    TabItem(Icons.home_outlined, 'Inicio'),
-    TabItem(Icons.add_box_outlined, 'Crear'),
-    TabItem(Icons.tune_rounded, 'Configuración'),
+    TabItem(Icons.auto_stories_outlined, 'Library'),
+    TabItem(Icons.home_outlined, 'Home'),
+    TabItem(Icons.add_box_outlined, 'Create'),
+    TabItem(Icons.tune_rounded, 'Settings'),
   ];
 
   void _refresh() => setState(() {});
@@ -136,8 +136,8 @@ class _AppShellState extends State<AppShell> {
 
     final Widget screen = switch (_tab) {
       0 => LibraryScreen(onAdd: () => setState(() => _tab = 2)),
-      1 => const PlaceholderScreen(title: 'Inicio', note: 'Continuar leyendo y recientes. Se arma con CoverCard y ProgressLine.'),
-      2 => const PlaceholderScreen(title: 'Crear', note: 'Crear manga y editar manga. Se arma con GroupedList, Surface y BlockButton.'),
+      1 => const PlaceholderScreen(title: 'Home', note: 'Continue reading and recents. Built with CoverCard and ProgressLine.'),
+      2 => const PlaceholderScreen(title: 'Create', note: 'Create manga and edit manga. Built with GroupedList, Surface and BlockButton.'),
       _ => SettingsScreen(
           themeMode: settings.mode,
           onThemeMode: (m) => settings.mode = m,

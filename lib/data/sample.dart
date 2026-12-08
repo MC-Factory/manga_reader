@@ -1,6 +1,6 @@
-// DATOS · Ejemplo
-// Datos de muestra para ver las pantallas. Se reemplazan por los reales
-// sin tocar ningún bloque.
+// DATA · Sample
+// Sample data to preview the screens. It is replaced by real data
+// without touching any block.
 
 import 'package:flutter/widgets.dart';
 
@@ -30,8 +30,8 @@ const sampleMangas = <Manga>[
 ];
 
 const sampleLists = <(String, String)>[
-  ('all', 'Todo'),
-  ('fav', 'Favoritos'),
-  ('read', 'Leyendo'),
-  ('later', 'Pendientes'),
+  ('all', 'All'),
+  ('fav', 'Favorites'),
+  ('read', 'Reading'),
+  ('later', 'To read'),
 ];

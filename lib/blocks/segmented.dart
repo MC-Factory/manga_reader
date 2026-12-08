@@ -1,5 +1,5 @@
-// BLOQUE · Segmented
-// Control segmentado: elige una opción entre pocas (2–4).
+// BLOCK · Segmented
+// Segmented control: pick one option among a few (2–4).
 
 import 'package:flutter/widgets.dart';
 

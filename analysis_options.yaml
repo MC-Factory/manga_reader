@@ -1,4 +1,4 @@
-# Reglas de análisis sin paquetes externos (no usa flutter_lints).
+# Analysis rules without external packages (does not use flutter_lints).
 analyzer:
   errors:
     deprecated_member_use: ignore

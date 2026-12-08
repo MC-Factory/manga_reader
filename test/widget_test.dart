@@ -6,23 +6,23 @@ import 'package:manga_reader/blocks/block_button.dart';
 import 'package:manga_reader/screens/catalog_screen.dart';
 
 void main() {
-  testWidgets('La app arranca en la Biblioteca', (tester) async {
+  testWidgets('The app starts on the Library', (tester) async {
     await tester.pumpWidget(const MangaApp());
     expect(find.text('Hoshi no Michi'), findsOneWidget);
   });
 
-  testWidgets('Un bloque funciona solo, sin Style arriba', (tester) async {
+  testWidgets('A block works on its own, without a Style above', (tester) async {
     var taps = 0;
     await tester.pumpWidget(Directionality(
       textDirection: TextDirection.ltr,
-      child: Center(child: BlockButton(label: 'Hola', onPressed: () => taps++)),
+      child: Center(child: BlockButton(label: 'Hello', onPressed: () => taps++)),
     ));
-    await tester.tap(find.text('Hola'));
+    await tester.tap(find.text('Hello'));
     expect(taps, 1);
   });
 
-  testWidgets('El catálogo muestra todos los bloques', (tester) async {
+  testWidgets('The catalog shows all the blocks', (tester) async {
     await tester.pumpWidget(MaterialApp(home: Style(data: StyleData.dark(), child: const Scaffold(body: CatalogScreen()))));
-    expect(find.text('Componentes'), findsOneWidget);
+    expect(find.text('Components'), findsOneWidget);
   });
 }

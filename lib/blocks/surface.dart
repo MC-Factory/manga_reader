@@ -1,6 +1,6 @@
-// BLOQUE · Surface
-// Panel plano con color de superficie y una línea fina.
-// Uso: barras, paneles, tarjetas.
+// BLOCK · Surface
+// Flat panel with the surface color and a thin line.
+// Use: bars, panels, cards.
 
 import 'package:flutter/widgets.dart';
 

@@ -1,5 +1,5 @@
-// BLOQUE · SectionLabel
-// Título pequeño en gris encima de un grupo. `trailing` para acciones.
+// BLOCK · SectionLabel
+// Small gray title above a group. `trailing` for actions.
 
 import 'package:flutter/widgets.dart';
 

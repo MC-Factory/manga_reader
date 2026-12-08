@@ -1,5 +1,5 @@
-// BLOQUE · LargeTitle
-// Título grande de pantalla (estilo iOS) con subtítulo opcional.
+// BLOCK · LargeTitle
+// Large screen title (iOS style) with optional subtitle.
 
 import 'package:flutter/widgets.dart';
 

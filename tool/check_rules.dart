@@ -1,13 +1,13 @@
-// Verifica las reglas de independencia del proyecto.
-// Uso:  dart run tool/check_rules.dart
+// Checks the project's independence rules.
+// Usage:  dart run tool/check_rules.dart
 //
-//  1. Un bloque (lib/blocks) solo importa Flutter/Dart y lib/base.
-//     Nunca otro bloque, pantallas, datos ni app.
-//  2. Una pantalla (lib/screens) no importa otra pantalla ni app.dart.
-//  3. lib/base no importa nada del proyecto fuera de lib/base.
-//  4. No hay paquetes externos: solo package:flutter/ y dart:.
+//  1. A block (lib/blocks) only imports Flutter/Dart and lib/base.
+//     Never another block, screens, data or app.
+//  2. A screen (lib/screens) does not import another screen or app.dart.
+//  3. lib/base imports nothing from the project outside lib/base.
+//  4. No external packages: only package:flutter/ and dart:.
 //
-// Sale con código 1 si encuentra una violación.
+// Exits with code 1 if it finds a violation.
 
 import 'dart:io';
 
@@ -24,30 +24,30 @@ void main() {
       final where = '$path → $uri';
 
       if (uri.startsWith('package:') && !uri.startsWith('package:flutter/') && !uri.startsWith('package:manga_reader/')) {
-        errors.add('Paquete externo no permitido: $where');
+        errors.add('External package not allowed: $where');
       }
       final local = !uri.startsWith('package:') && !uri.startsWith('dart:');
 
       if (path.contains('/blocks/')) {
         if (uri.startsWith('package:manga_reader/') || (local && !uri.startsWith('../base/'))) {
-          errors.add('Un bloque solo puede importar ../base/: $where');
+          errors.add('A block may only import ../base/: $where');
         }
       } else if (path.contains('/screens/')) {
         if (local && (uri.startsWith('../screens/') || !uri.startsWith('../')) ) {
-          errors.add('Una pantalla no puede importar otra pantalla: $where');
+          errors.add('A screen may not import another screen: $where');
         }
-        if (uri.endsWith('app.dart')) errors.add('Una pantalla no puede importar app.dart: $where');
+        if (uri.endsWith('app.dart')) errors.add('A screen may not import app.dart: $where');
       } else if (path.contains('/base/')) {
-        if (local && uri.contains('/')) errors.add('base/ no puede importar fuera de base/: $where');
+        if (local && uri.contains('/')) errors.add('base/ may not import outside base/: $where');
       }
     }
   }
 
   if (errors.isEmpty) {
-    stdout.writeln('✔ Reglas OK: bloques independientes, sin paquetes externos.');
+    stdout.writeln('✔ Rules OK: independent blocks, no external packages.');
     return;
   }
-  stderr.writeln('✘ ${errors.length} violación(es):');
+  stderr.writeln('✘ ${errors.length} violation(s):');
   for (final e in errors) {
     stderr.writeln('  - $e');
   }

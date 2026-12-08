@@ -1,6 +1,6 @@
-// BLOQUE · FloatingTabBar
-// Barra inferior flotante solo con iconos. La pestaña activa
-// se rellena con el color principal.
+// BLOCK · FloatingTabBar
+// Floating icon-only bottom bar. The active tab
+// is filled with the accent color.
 
 import 'package:flutter/widgets.dart';
 
@@ -11,7 +11,7 @@ class TabItem {
   const TabItem(this.icon, this.label);
   final IconData icon;
 
-  /// No se muestra; lo leen los lectores de pantalla.
+  /// Not displayed; read by screen readers.
   final String label;
 }
 

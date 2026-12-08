@@ -1,6 +1,6 @@
-// BLOQUE · CoverCard
-// Portada con título y subtítulo debajo. La imagen es opcional:
-// sin imagen se usa `placeholderColor`.
+// BLOCK · CoverCard
+// Cover with title and subtitle below. The image is optional:
+// without one, `placeholderColor` is used.
 
 import 'package:flutter/widgets.dart';
 
