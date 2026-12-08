@@ -170,6 +170,13 @@ void main() {
     expect(tester.getTopLeft(find.byType(CoverCard).first).dy, lessThan(before));
   }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
 
+  testWidgets('Library cards are not dimmed', (tester) async {
+    await tester.pumpWidget(const MangaApp());
+    final card = find.byType(CoverCard).first;
+    expect(find.descendant(of: card, matching: find.byType(AnimatedOpacity)), findsNothing);
+    expect(find.descendant(of: card, matching: find.text('Hoshi no Michi')), findsOneWidget);
+  });
+
   testWidgets('Two columns on phones, more on wide windows', (tester) async {
     Future<int> columns(double width) async {
       _resize(tester, width);
