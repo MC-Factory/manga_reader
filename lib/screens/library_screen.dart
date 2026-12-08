@@ -53,7 +53,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       crossAxisCount: 2,
                       crossAxisSpacing: s.s3 + 2,
                       mainAxisSpacing: s.s3 + 2,
-                      mainAxisExtent: 250,
+                      mainAxisExtent: 256,
                     ),
                     itemCount: items.length,
                     itemBuilder: (_, i) => CoverCard(

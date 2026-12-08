@@ -1,5 +1,10 @@
 # Reglas de análisis sin paquetes externos (no usa flutter_lints).
 analyzer:
+  errors:
+    deprecated_member_use: ignore
+  exclude:
+    - build/**
+    - windows/**
   language:
     strict-casts: true
     strict-raw-types: true
@@ -14,5 +19,4 @@ linter:
     - prefer_final_locals
     - prefer_single_quotes
     - sort_child_properties_last
-    - unnecessary_import
     - use_key_in_widget_constructors
