@@ -38,16 +38,21 @@ class ChipBar<T> extends StatelessWidget {
             Pressable(
               selected: o.value == value,
               onPressed: () => onChanged(o.value),
-              child: Container(
-                height: 36,
-                margin: EdgeInsets.only(right: s.s1),
-                padding: EdgeInsets.symmetric(horizontal: s.s4 - 2),
-                alignment: Alignment.center,
-                decoration: ShapeDecoration(
-                  color: o.value == value ? s.accent : const Color(0x00000000),
-                  shape: const StadiumBorder(),
+              // Center keeps the chip at 36 px inside the 44 px touch target.
+              child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: Container(
+                  height: 36,
+                  margin: EdgeInsets.only(right: s.s1),
+                  padding: EdgeInsets.symmetric(horizontal: s.s4 - 2),
+                  alignment: Alignment.center,
+                  decoration: ShapeDecoration(
+                    color: o.value == value ? s.accent : const Color(0x00000000),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: Text(o.label, style: s.label.copyWith(color: o.value == value ? s.onAccent : s.fg)),
                 ),
-                child: Text(o.label, style: s.label.copyWith(color: o.value == value ? s.onAccent : s.fg)),
               ),
             ),
         ],

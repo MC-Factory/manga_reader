@@ -4,6 +4,8 @@
 
 import 'package:flutter/widgets.dart';
 
+import 'style.dart';
+
 class Pressable extends StatefulWidget {
   const Pressable({
     super.key,
@@ -51,11 +53,11 @@ class _PressableState extends State<Pressable> {
           constraints: BoxConstraints(minWidth: widget.minSize, minHeight: widget.minSize),
           child: AnimatedScale(
             scale: _down && !reduceMotion ? 0.95 : 1,
-            duration: const Duration(milliseconds: 160),
+            duration: motion(context, 160),
             curve: Curves.easeOut,
             child: AnimatedOpacity(
               opacity: enabled ? 1 : 0.45,
-              duration: const Duration(milliseconds: 160),
+              duration: motion(context, 160),
               child: widget.child,
             ),
           ),

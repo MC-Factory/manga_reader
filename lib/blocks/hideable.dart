@@ -4,6 +4,8 @@
 
 import 'package:flutter/widgets.dart';
 
+import '../base/style.dart';
+
 enum HideFrom { top, bottom }
 
 class Hideable extends StatelessWidget {
@@ -20,11 +22,11 @@ class Hideable extends StatelessWidget {
       ignoring: !visible,
       child: AnimatedSlide(
         offset: visible ? Offset.zero : offset,
-        duration: const Duration(milliseconds: 280),
+        duration: motion(context, 280),
         curve: Curves.easeOutCubic,
         child: AnimatedOpacity(
           opacity: visible ? 1 : 0,
-          duration: const Duration(milliseconds: 200),
+          duration: motion(context, 200),
           child: child,
         ),
       ),

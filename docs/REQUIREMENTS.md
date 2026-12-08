@@ -29,7 +29,7 @@ Source of truth for the project's progress. Updated in the same commit that impl
 | R8 | Images to PDF | ⚪ Pending |
 | R9 | Edit chapter | ⚪ Pending |
 | R10 | Home: continue reading and recents | ⚪ Pending |
-| R11 | Align existing UI with the design | ⚪ Pending |
+| R11 | Align existing UI with the design | 🟢 Done |
 | R12 | User lists | ⚪ Pending |
 | R13 | Delete mangas and chapters | ⚪ Pending |
 
@@ -147,21 +147,51 @@ Source of truth for the project's progress. Updated in the same commit that impl
 ---
 
 ## R11 · Align existing UI with the design
-**Status:** ⚪ Pending · **Commit:** —
+**Status:** 🟢 Done · **Commit:** `R11: Align existing UI with the design`
 
 **What:** bring what R0 already built in line with `docs/DESIGN.md` and the prototype.
 
 **Acceptance criteria**
-- [ ] Library: Filters and Add manga (+) share one pill; the filter row has its own background
-- [ ] Accent color: all 7 options (5 system colors, Monochrome and a custom picker)
-- [ ] Text on orange is black in both themes
-- [ ] Theme selector is 44 px high
-- [ ] With the system's "Reduce Motion" on, no block animates
-- [ ] With the system's "Increase Contrast" on, bars show a visible border across the app
-- [ ] No scroll bars anywhere in the app; scrolling still works with touch, mouse and trackpad
-- [ ] Wide windows (desktop, web): cards have a maximum width and the grid adds columns
+- [x] Library: Filters and Add manga (+) share one pill; the filter row has its own background
+- [x] Accent color: all 7 options (5 system colors, Monochrome and a custom picker)
+- [x] Text on orange is black in both themes
+- [x] Theme selector is 44 px high
+- [x] With the system's "Reduce Motion" on, no block animates
+- [x] With the system's "Increase Contrast" on, bars show a visible border across the app
+- [x] No scroll bars anywhere in the app; scrolling still works with touch, mouse and trackpad
+- [x] Wide windows (desktop, web): cards have a maximum width and the grid adds columns
 
-**Verification:** existing tests + new tests for reduced motion and the wide grid; check in the app on Windows.
+**Plan**
+
+| Item | Change | Files |
+|---|---|---|
+| Shared pill | Wrap Filters and + in one `Surface`, and the filter row in another. The screen composes existing blocks; no new block | `library_screen.dart` |
+| 7 accent colors | Add Monochrome (the text color of each theme) and a custom color to the accent presets. `SwatchPicker` selects by position instead of by color, so a custom color equal to a preset is not confused with it. The seven fit in one row on a 360 px screen | `style.dart`, `swatch_picker.dart`, `settings_screen.dart`, `app.dart` |
+| Custom picker | New `ColorPicker` block, built in-house: saturation/brightness square, hue bar and hex field. Opens below the swatches when the custom one is selected | `color_picker.dart` (new) |
+| Black on orange | Lower the luminance threshold in `onAccent` from 0.45 to 0.32. Among the presets, only light-theme orange changes | `style.dart` |
+| Theme selector | `Segmented` is 44 px high by default, with an option to hide its inner track, as in the prototype | `segmented.dart`, `settings_screen.dart` |
+| Reduce Motion | One helper in `lib/base/` returns a zero duration when the setting is on; everything that animates uses it | `style.dart`, `pressable.dart`, `segmented.dart`, `floating_tab_bar.dart`, `page_thumb.dart`, `hideable.dart` |
+| Increase Contrast | `StyleData` gets a high-contrast flag that turns the thin line into the text color; blocks that draw the line pick it up unchanged | `style.dart`, `app.dart` |
+| No scroll bars | App-wide scroll behavior without scroll bars that also accepts mouse dragging | `app.dart` |
+| Wide windows | Cards up to 220 px wide; the grid adds columns. Phones from 360 to 440 px keep two | `library_screen.dart` |
+
+Also: `ColorPicker` in the catalog and in the `README.md` block table, and `docs/DESIGN.md` updated to say the picker is our own (it now says the system's).
+
+**Tests to add** (`test/widget_test.dart`)
+- Text color on every preset, in both themes
+- Seven swatches in one row at 360 px; choosing Monochrome and a custom color changes the accent
+- Theme selector at least 44 px high
+- With Reduce Motion, nothing animates; with Increase Contrast, the line uses the text color
+- No scroll bar on Windows; two columns at 360 and 440 px, more at 1280 px
+
+**Verification:** `check_rules`, `analyze` and `test`, then on Windows: resize the window from phone width to full screen, drag with the mouse, try the seven colors in both themes, and turn on a Windows contrast theme. Flutter on Windows does not report Reduce Motion, so that one is covered by tests only until it is tried on a phone.
+
+**Out of scope:** remembering the chosen color after a restart (R2).
+
+**Decisions**
+- A custom color too close to the background is adjusted slightly so it stays visible.
+- `EdgeFade` and `Hideable` are added to the catalog (rule 8).
+- Increase Contrast and Reduce Motion are covered by tests; both are still to be tried on a real device.
 
 ---
 

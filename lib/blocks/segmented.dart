@@ -18,18 +18,24 @@ class Segmented<T> extends StatelessWidget {
     required this.options,
     required this.value,
     required this.onChanged,
+    this.height = 44,
+    this.track = true,
   });
 
   final List<SegmentOption<T>> options;
   final T value;
   final ValueChanged<T> onChanged;
+  final double height;
+
+  /// Soft background behind the options. Turn it off inside a panel.
+  final bool track;
 
   @override
   Widget build(BuildContext context) {
     final s = Style.of(context);
     return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: ShapeDecoration(color: s.soft, shape: const StadiumBorder()),
+      padding: track ? const EdgeInsets.all(3) : null,
+      decoration: track ? ShapeDecoration(color: s.soft, shape: const StadiumBorder()) : null,
       child: Row(
         children: [
           for (final o in options)
@@ -37,10 +43,9 @@ class Segmented<T> extends StatelessWidget {
               child: Pressable(
                 selected: o.value == value,
                 onPressed: () => onChanged(o.value),
-                minSize: 40,
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  height: 40,
+                  duration: motion(context, 180),
+                  height: height,
                   alignment: Alignment.center,
                   decoration: ShapeDecoration(
                     color: o.value == value ? s.accent : const Color(0x00000000),

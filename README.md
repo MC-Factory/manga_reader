@@ -79,6 +79,7 @@ There are no layers (no repositories, services or use cases). There are **blocks
 | `CoverCard`       | Cover with title                           |
 | `ProgressLine`    | Progress bar (normal or reversed)          |
 | `SwatchPicker`    | Color picker                               |
+| `ColorPicker`     | Free color: square, hue bar and hex        |
 | `PageThumb`       | Numbered page thumbnail                    |
 | `Notice`          | Short notice                               |
 | `EdgeFade`        | Fade content under the bars                |

@@ -3,6 +3,7 @@
 // and builds the main navigation. It is the only place that knows all
 // the screens; screens do not know each other.
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import 'base/style.dart';
@@ -32,15 +33,26 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  StyleData resolve(Brightness platform) {
+  StyleData resolve(Brightness platform, {bool highContrast = false}) {
     final b = switch (_mode) {
       ThemeMode.light => Brightness.light,
       ThemeMode.dark => Brightness.dark,
       ThemeMode.system => platform,
     };
     final a = _accent.resolve(b);
-    return b == Brightness.dark ? StyleData.dark(accent: a) : StyleData.light(accent: a);
+    return b == Brightness.dark ? StyleData.dark(accent: a, highContrast: highContrast) : StyleData.light(accent: a, highContrast: highContrast);
   }
+}
+
+/// No scroll bars; lists can also be dragged with the mouse.
+class _AppScrollBehavior extends MaterialScrollBehavior {
+  const _AppScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => PointerDeviceKind.values.toSet();
+
+  @override
+  Widget buildScrollbar(BuildContext context, Widget child, ScrollableDetails details) => child;
 }
 
 class MangaApp extends StatefulWidget {
@@ -66,8 +78,12 @@ class _MangaAppState extends State<MangaApp> {
       builder: (context, _) => MaterialApp(
         title: 'Manga Reader',
         debugShowCheckedModeBanner: false,
+        scrollBehavior: const _AppScrollBehavior(),
         builder: (context, child) {
-          final data = _settings.resolve(MediaQuery.platformBrightnessOf(context));
+          final data = _settings.resolve(
+            MediaQuery.platformBrightnessOf(context),
+            highContrast: MediaQuery.highContrastOf(context),
+          );
           return Style(
             data: data,
             child: Theme(

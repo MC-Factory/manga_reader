@@ -27,7 +27,7 @@ From Library, Home or Create the user enters a manga's view; from there, a chapt
 
 - At the top, a pill-shaped search field and, to its right, a group with two round buttons: **Filters** (funnel) and **Add manga** (+), which opens Create. User-defined lists ("New library" in the prototype) are a separate future requirement (R12).
 - The filters All, Favorites, Reading and To read only appear when tapping the funnel; when hidden, the filter returns to All.
-- Mangas are shown in two columns: cover, title and current chapter in a card. Search filters while typing and shows "No results" if nothing matches.
+- Mangas are shown in two columns (more on wide windows): cover, title and current chapter in a card. Search filters while typing and shows "No results" if nothing matches.
 
 ### Home
 
@@ -60,7 +60,7 @@ Two options, each in its own card:
 ### Settings
 
 - **Appearance:** segmented control System, Light or Dark.
-- **Accent color:** five system colors, Monochrome and a free picker (the system's wheel or RGB).
+- **Accent color:** five system colors, Monochrome and a free picker of our own (saturation/brightness square, hue bar and hex). A free color almost equal to the background is adjusted a little so it stays visible.
 - **Information:** storage (only on this device) and version.
 
 ## Reader

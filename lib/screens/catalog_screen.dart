@@ -8,9 +8,12 @@ import '../base/style.dart';
 import '../blocks/block_button.dart';
 import '../blocks/chip_bar.dart';
 import '../blocks/circle_icon_button.dart';
+import '../blocks/color_picker.dart';
 import '../blocks/cover_card.dart';
+import '../blocks/edge_fade.dart';
 import '../blocks/floating_tab_bar.dart';
 import '../blocks/grouped_list.dart';
+import '../blocks/hideable.dart';
 import '../blocks/large_title.dart';
 import '../blocks/notice.dart';
 import '../blocks/page_thumb.dart';
@@ -35,7 +38,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
   String _chip = 'a';
   int _tab = 0;
   int _page = 1;
-  Color _swatch = const Color(0xFF007AFF);
+  int _swatch = 0;
+  Color _color = const Color(0xFF007AFF);
+  bool _visible = true;
 
   @override
   Widget build(BuildContext context) {
@@ -97,8 +102,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
         block('SwatchPicker', SwatchPicker(
           swatches: [for (final a in AccentPreset.all) Swatch(a.light, a.name)],
           selected: _swatch,
-          onChanged: (c) => setState(() => _swatch = c),
+          onChanged: (i) => setState(() => _swatch = i),
         )),
+        block('ColorPicker', ColorPicker(color: _color, onChanged: (c) => setState(() => _color = c))),
         block('PageThumb', Row(children: [
           for (var i = 1; i <= 3; i++) ...[
             Expanded(child: PageThumb(number: i, tag: i == 1 ? 'First' : (i == 3 ? 'Last' : null), selected: _page == i, onTap: () => setState(() => _page = i))),
@@ -106,6 +112,15 @@ class _CatalogScreenState extends State<CatalogScreen> {
           ],
         ])),
         block('Notice', const Notice('Chapter 5 saved.')),
+        block('EdgeFade', SizedBox(
+          height: 120,
+          child: EdgeFade(top: 40, bottom: 40, child: ColoredBox(color: s.accent)),
+        )),
+        block('Hideable', Column(children: [
+          BlockButton(label: _visible ? 'Hide' : 'Show', kind: BlockButtonKind.secondary, onPressed: () => setState(() => _visible = !_visible)),
+          SizedBox(height: s.s2),
+          Hideable(visible: _visible, child: Surface(padding: EdgeInsets.all(s.s4), child: Text('Floating controls', style: s.body))),
+        ])),
         block('FloatingTabBar', Center(child: FloatingTabBar(
           items: const [
             TabItem(Icons.auto_stories_outlined, 'Library'),

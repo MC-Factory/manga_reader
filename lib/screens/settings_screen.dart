@@ -1,10 +1,11 @@
 // SCREEN · Settings
 // Composes blocks: LargeTitle, SectionLabel, Surface, Segmented,
-// SwatchPicker, GroupedList. Changes theme and accent color via callbacks.
+// SwatchPicker, ColorPicker, GroupedList. Changes theme and accent color via callbacks.
 
 import 'package:flutter/material.dart';
 
 import '../base/style.dart';
+import '../blocks/color_picker.dart';
 import '../blocks/grouped_list.dart';
 import '../blocks/large_title.dart';
 import '../blocks/section_label.dart';
@@ -28,10 +29,25 @@ class SettingsScreen extends StatelessWidget {
   final ValueChanged<AccentPreset> onAccent;
   final VoidCallback? onOpenCatalog;
 
+  static const _rainbow = SweepGradient(colors: [
+    Color(0xFFFF3B30),
+    Color(0xFFFF9500),
+    Color(0xFFFFCC00),
+    Color(0xFF34C759),
+    Color(0xFF00C7BE),
+    Color(0xFF007AFF),
+    Color(0xFFAF52DE),
+    Color(0xFFFF2D55),
+    Color(0xFFFF3B30),
+  ]);
+
   @override
   Widget build(BuildContext context) {
     final s = Style.of(context);
     final pad = MediaQuery.paddingOf(context);
+    final current = accent.resolve(s.brightness);
+    final preset = AccentPreset.all.indexWhere((a) => a.id == accent.id);
+    final custom = preset < 0;
     return ListView(
       padding: EdgeInsets.fromLTRB(s.s4, pad.top + s.s4, s.s4, pad.bottom + 100),
       children: [
@@ -45,6 +61,7 @@ class SettingsScreen extends StatelessWidget {
               SegmentOption(ThemeMode.light, 'Light'),
               SegmentOption(ThemeMode.dark, 'Dark'),
             ],
+            track: false,
             value: themeMode,
             onChanged: onThemeMode,
           ),
@@ -53,10 +70,29 @@ class SettingsScreen extends StatelessWidget {
         const SectionLabel('Accent color'),
         Surface(
           padding: EdgeInsets.symmetric(horizontal: s.s2, vertical: s.s1),
-          child: SwatchPicker(
-            swatches: [for (final a in AccentPreset.all) Swatch(a.resolve(s.brightness), a.name)],
-            selected: accent.resolve(s.brightness),
-            onChanged: (c) => onAccent(AccentPreset.all.firstWhere((a) => a.resolve(s.brightness) == c)),
+          child: Column(
+            children: [
+              SwatchPicker(
+                swatches: [
+                  for (final a in AccentPreset.all) Swatch(a.resolve(s.brightness), a.name),
+                  Swatch(current, 'Custom color', gradient: _rainbow, icon: Icons.add_rounded),
+                ],
+                selected: custom ? AccentPreset.all.length : preset,
+                // The free color starts from the current one.
+                onChanged: (i) {
+                  if (i < AccentPreset.all.length) {
+                    onAccent(AccentPreset.all[i]);
+                  } else if (!custom) {
+                    onAccent(AccentPreset.custom(current));
+                  }
+                },
+              ),
+              if (custom)
+                Padding(
+                  padding: EdgeInsets.all(s.s2),
+                  child: ColorPicker(color: accent.picked ?? current, onChanged: (c) => onAccent(AccentPreset.custom(c))),
+                ),
+            ],
           ),
         ),
         SizedBox(height: s.s5),

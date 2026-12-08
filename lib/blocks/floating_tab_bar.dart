@@ -46,7 +46,7 @@ class FloatingTabBar extends StatelessWidget {
               selected: i == index,
               onPressed: () => onChanged(i),
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
+                duration: motion(context, 200),
                 width: 64,
                 height: 48,
                 margin: const EdgeInsets.symmetric(horizontal: 2),

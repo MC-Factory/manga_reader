@@ -1,5 +1,6 @@
 // SCREEN · Library
-// Composes blocks: SearchField, CircleIconButton, ChipBar, CoverCard, EdgeFade.
+// Composes blocks: SearchField, CircleIconButton, ChipBar, CoverCard,
+// EdgeFade, Surface.
 // Has no styles of its own: everything comes from the blocks and Style.
 
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import '../blocks/circle_icon_button.dart';
 import '../blocks/cover_card.dart';
 import '../blocks/edge_fade.dart';
 import '../blocks/search_field.dart';
+import '../blocks/surface.dart';
 import '../data/sample.dart';
 
 class LibraryScreen extends StatefulWidget {
@@ -49,8 +51,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ? Center(child: Text('No results', style: s.caption.copyWith(fontSize: 14)))
                 : GridView.builder(
                     padding: EdgeInsets.fromLTRB(s.s4, top + headerHeight + s.s4, s.s4, pad.bottom + 100),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
+                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                      // Two columns on phones, more on wide windows.
+                      maxCrossAxisExtent: 220,
                       crossAxisSpacing: s.s3 + 2,
                       mainAxisSpacing: s.s3 + 2,
                       mainAxisExtent: 256,
@@ -75,29 +78,40 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 children: [
                   Expanded(child: SearchField(onChanged: (v) => setState(() => _query = v), semanticLabel: 'Search the library')),
                   SizedBox(width: s.s2),
-                  CircleIconButton(
-                    icon: Icons.filter_list_rounded,
-                    semanticLabel: 'Filters',
-                    filled: true,
-                    active: _filters,
-                    size: 48,
-                    onPressed: () => setState(() {
-                      _filters = !_filters;
-                      _list = 'all';
-                    }),
+                  Surface(
+                    radius: s.rPill,
+                    padding: const EdgeInsets.all(2),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircleIconButton(
+                          icon: Icons.filter_list_rounded,
+                          semanticLabel: 'Filters',
+                          active: _filters,
+                          onPressed: () => setState(() {
+                            _filters = !_filters;
+                            _list = 'all';
+                          }),
+                        ),
+                        CircleIconButton(icon: Icons.add_rounded, semanticLabel: 'Add manga', onPressed: widget.onAdd),
+                      ],
+                    ),
                   ),
-                  SizedBox(width: s.s1),
-                  CircleIconButton(icon: Icons.add_rounded, semanticLabel: 'Add manga', filled: true, size: 48, onPressed: widget.onAdd),
                 ],
               ),
               if (_filters) ...[
                 SizedBox(height: s.s2),
                 SizedBox(
                   height: 44,
-                  child: ChipBar<String>(
-                    options: [for (final l in sampleLists) ChipOption(l.$1, l.$2)],
-                    value: _list,
-                    onChanged: (v) => setState(() => _list = v),
+                  width: double.infinity,
+                  child: Surface(
+                    radius: s.rPill,
+                    padding: EdgeInsets.symmetric(horizontal: s.s1),
+                    child: ChipBar<String>(
+                      options: [for (final l in sampleLists) ChipOption(l.$1, l.$2)],
+                      value: _list,
+                      onChanged: (v) => setState(() => _list = v),
+                    ),
                   ),
                 ),
               ],
