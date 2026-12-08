@@ -25,7 +25,7 @@ From Library, Home or Create the user enters a manga's view; from there, a chapt
 
 ### Library
 
-- At the top, a pill-shaped search field and, to its right, a group with two round buttons: **Filters** (funnel) and **New library** (+).
+- At the top, a pill-shaped search field and, to its right, a group with two round buttons: **Filters** (funnel) and **Add manga** (+), which opens Create. User-defined lists ("New library" in the prototype) are a separate future requirement (R12).
 - The filters All, Favorites, Reading and To read only appear when tapping the funnel; when hidden, the filter returns to All.
 - Mangas are shown in two columns: cover, title and current chapter in a card. Search filters while typing and shows "No results" if nothing matches.
 
@@ -47,7 +47,7 @@ Two options, each in its own card:
 - Main button **Continue Ch. N**, hidden if the manga has no chapters.
 - **+ Create chapter** button above the list.
 - Chapter list, newest to oldest: read ones in gray with ✓, the current one marked "Reading", and a pencil on each row to edit it.
-- Glass buttons: back (top left) and edit manga (top right).
+- Flat round buttons: back (top left) and edit manga (top right).
 
 ### Create and edit chapter
 
@@ -92,7 +92,7 @@ The style is flat and minimalist: solid color surfaces with a thin line, no tran
 | Thin line | black at 6% | white at 8% |
 
 - **Accent color:** Blue (#007AFF / #0A84FF), Pink, Green, Orange, Purple, Monochrome or a custom one. Each system color has a light and a dark variant.
-- **Text on the accent color:** white or black depending on contrast, calculated automatically. On orange or light colors it is black.
+- **Text on the accent color:** white or black depending on contrast, calculated automatically. On orange (both themes) and on light colors it is black.
 - **Shapes:** panels with 24–26 px corners, pill-shaped buttons and tabs, round icon buttons of 44–48 px.
 - **Typography:** system font (SF Pro on iPhone). Large title of 34 px in bold, body of 16 px, section labels of 13 px in gray.
 - **Touch:** touch targets of at least 44 px; buttons shrink slightly when pressed.

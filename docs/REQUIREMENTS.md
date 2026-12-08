@@ -29,6 +29,9 @@ Source of truth for the project's progress. Updated in the same commit that impl
 | R8 | Images to PDF | ⚪ Pending |
 | R9 | Edit chapter | ⚪ Pending |
 | R10 | Home: continue reading and recents | ⚪ Pending |
+| R11 | Align existing UI with the design | ⚪ Pending |
+| R12 | User lists | ⚪ Pending |
+| R13 | Delete mangas and chapters | ⚪ Pending |
 
 ---
 
@@ -98,6 +101,10 @@ Source of truth for the project's progress. Updated in the same commit that impl
 
 **What:** choose images or a folder, order pages (start, end, move, remove, reverse, by name), chapter number and title.
 
+**Acceptance criteria**
+- [ ] A page can be used as the manga's cover
+- [ ] Warns when the chapter number already exists
+
 ---
 
 ## R6 · Reader
@@ -126,9 +133,58 @@ Source of truth for the project's progress. Updated in the same commit that impl
 
 **What:** add pages (PDF, images, folder), reorder, remove and change the number or title of an existing chapter.
 
+**Acceptance criteria**
+- [ ] A page can be used as the manga's cover
+- [ ] Warns when the chapter number already exists (other than its own)
+
 ---
 
 ## R10 · Home
 **Status:** ⚪ Pending
 
 **What:** continue reading (with saved page) and recents, with persistent progress.
+
+---
+
+## R11 · Align existing UI with the design
+**Status:** ⚪ Pending · **Commit:** —
+
+**What:** bring what R0 already built in line with `docs/DESIGN.md` and the prototype.
+
+**Acceptance criteria**
+- [ ] Library: Filters and Add manga (+) share one pill; the filter row has its own background
+- [ ] Accent color: all 7 options (5 system colors, Monochrome and a custom picker)
+- [ ] Text on orange is black in both themes
+- [ ] Theme selector is 44 px high
+- [ ] With the system's "Reduce Motion" on, no block animates
+- [ ] With the system's "Increase Contrast" on, bars show a visible border across the app
+- [ ] No scroll bars anywhere in the app; scrolling still works with touch, mouse and trackpad
+- [ ] Wide windows (desktop, web): cards have a maximum width and the grid adds columns
+
+**Verification:** existing tests + new tests for reduced motion and the wide grid; check in the app on Windows.
+
+---
+
+## R12 · User lists
+**Status:** ⚪ Pending · **Commit:** —
+
+**What:** create custom lists ("New library" in the prototype) and define how a manga enters Favorites, Reading, To read or a custom list.
+
+**To define in the plan:** where lists are created (the Library + button stays as Add manga), and whether Reading is set by hand or follows progress.
+
+**Visible result:** Library filters show the user's lists with the mangas assigned to them.
+
+**Depends on:** R2, R3.
+
+---
+
+## R13 · Delete mangas and chapters
+**Status:** ⚪ Pending · **Commit:** —
+
+**What:** delete a manga (with its chapters) or a single chapter, always with a confirmation first.
+
+**To define in the plan:** where the action lives; the design does not include it.
+
+**Visible result:** the deleted item disappears and its files are removed from the device.
+
+**Depends on:** R2, R3, R4, R5.
