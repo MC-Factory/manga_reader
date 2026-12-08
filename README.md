@@ -1,7 +1,7 @@
 # Manga Reader
 
 Cross-platform manga reader (iOS, Android, web and desktop) built with Flutter.
-The reference design is in the Claude canvas "Manga Reader".
+The functional and visual spec is in [`docs/DESIGN.md`](docs/DESIGN.md). The reference design is the Claude canvas "Manga Reader", saved as [`docs/VISUAL_PROTOTYPE.html`](docs/VISUAL_PROTOTYPE.html).
 
 ## Getting started
 
