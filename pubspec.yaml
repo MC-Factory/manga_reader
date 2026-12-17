@@ -1,23 +1,18 @@
 name: manga_reader
-description: Cross-platform manga reader built with independent building blocks.
+description: Manga reader for iPhone as an offline web app, built with independent building blocks.
 publish_to: "none"
 version: 0.1.0+1
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
-  flutter: ">=3.27.0"
+  flutter: ">=3.50.0"
 
 # Project rule: no external packages, except those approved in README.md.
 # If one becomes essential (for example, for PDF), it is isolated
-# inside ONE block of our own and documented in README.md.
+# inside ONE module of our own and documented in README.md.
 dependencies:
   flutter:
     sdk: flutter
-  # Rust bridge: only used inside lib/native/ (same version in native/Cargo.toml).
-  flutter_rust_bridge: 2.13.0
-  # Our own build glue for native/, not an external package.
-  manga_engine:
-    path: native/rust_builder
 
 dev_dependencies:
   flutter_test:

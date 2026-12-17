@@ -19,19 +19,23 @@ Source of truth for the project's progress. Updated in the same commit that impl
 | # | Requirement | Status |
 |---|---|---|
 | R0 | Base: style, blocks, Library, Settings | 🟢 Done |
-| R1 | Isolated Rust bridge | 🟢 Done |
-| R2 | Local storage in Rust | ⚪ Pending |
+| R1 | Isolated Rust bridge | 🟢 Done · replaced by R14 |
+| R14 | Installable PWA (web only, no Rust) | 🔵 In progress (iPhone check left) |
+| R2 | Local storage on the device | ⚪ Pending |
 | R3 | Create and edit manga | ⚪ Pending |
 | R4 | Manga view and chapter list | ⚪ Pending |
-| R5 | Create chapter from images or folder | ⚪ Pending |
+| R5 | Create chapter from images or CBZ/ZIP | ⚪ Pending |
 | R6 | Reader | ⚪ Pending |
-| R7 | Import PDF | ⚪ Pending |
-| R8 | Images to PDF | ⚪ Pending |
-| R9 | Edit chapter | ⚪ Pending |
+| R15 | Storage usage and backup | ⚪ Pending |
 | R10 | Home: continue reading and recents | ⚪ Pending |
-| R11 | Align existing UI with the design | 🟢 Done |
-| R12 | User lists | ⚪ Pending |
+| R9 | Edit chapter | ⚪ Pending |
 | R13 | Delete mangas and chapters | ⚪ Pending |
+| R12 | User lists | ⚪ Pending |
+| R8 | Export chapter or manga as CBZ | ⚪ Pending |
+| R7 | Import PDF | ⏸ Postponed (needs pdf.js) |
+| R11 | Align existing UI with the design | 🟢 Done |
+
+The table is in the planned order. Since R14 the app is a Progressive Web App for iPhone: it is installed from Safari ("Add to Home Screen"), works offline, and keeps every manga on the device. The app's files are published once on a static host; user data never leaves the phone.
 
 ---
 
@@ -71,10 +75,59 @@ Source of truth for the project's progress. Updated in the same commit that impl
 
 ---
 
-## R2 · Local storage in Rust
+## R14 · Installable PWA
+**Status:** 🔵 In progress, only the check on the iPhone is left · **Commit:** `R14: Installable PWA`
+
+**What:** turn the app into a Progressive Web App that the user installs on the iPhone from Safari and that works offline. Build for web only and remove Rust: it only returned its version, and storage on the web has to use the browser's own APIs anyway. Access to the browser is enclosed in one module, `lib/web/`, the same way `lib/native/` was.
+
+**Acceptance criteria**
+- [x] `flutter run -d chrome` and `flutter build web` work with no Rust installed
+- [x] `native/`, `lib/native/`, `flutter_rust_bridge.yaml` and the non-web platform folders are gone; `pubspec.yaml` has no external packages
+- [ ] Safari on iPhone offers "Add to Home Screen" with the app's name and icon; it opens full screen, without Safari's bars
+- [ ] Top and bottom bars respect the notch, the Dynamic Island and the home bar (`viewport-fit=cover`)
+- [x] After the first visit, the app opens in airplane mode (checked in Chrome; iPhone pending)
+- [x] A new published version replaces the old one on the next launch, without reinstalling (checked in Chrome; iPhone pending)
+- [x] Settings › Information shows the app version and "Installed" or "In the browser", instead of the Rust engine
+- [x] Only `main.dart` and `app.dart` import `lib/web/`; only `lib/web/` uses `dart:js_interop` (new rules in `check_rules`)
+- [x] README explains how to run, build, publish and install on the iPhone; the approved-packages table is empty
+
+**Plan**
+
+| Item | Change | Files |
+|---|---|---|
+| Remove Rust | Delete the crate, the generated bindings, the bridge config and the `flutter_rust_bridge` and `manga_engine` dependencies. `main.dart` no longer starts an engine | `native/`, `lib/native/`, `flutter_rust_bridge.yaml`, `pubspec.yaml`, `main.dart` |
+| Web only | Delete `android/`, `ios/`, `windows/`, `macos/`, `linux/` (generated, unused) | platform folders |
+| Browser module | `lib/web/pwa.dart`: is the app installed (`display-mode: standalone`), with a fallback when not on the web so tests run on the VM. Uses `dart:js_interop` from the SDK, no package | `lib/web/` (new) |
+| iPhone page | `index.html` with `viewport-fit=cover`, `apple-mobile-web-app-capable`, status bar style, `theme-color` for light and dark, `apple-touch-icon`, title | `web/index.html` |
+| Manifest and icons | `display: standalone`, name "Manga Reader", start URL, colors from `Style`; icons 180, 192, 512 and maskable 512, flat book on the accent color | `web/manifest.json`, `web/icons/` |
+| Offline | Own service worker (Flutter no longer ships one): precaches every file of the build and serves from cache; the cache name carries the version, so a new version replaces the old one. A build script writes the file list and version into it | `web/sw.js` (new), `tool/build_web.dart` (new) |
+| Settings | Information shows "Version 0.1.0" and "Installed / In the browser"; the Rust line goes away | `settings_screen.dart`, `app.dart` |
+| Rules | `check_rules` checks the two new rules and drops the `lib/native/` one | `tool/check_rules.dart` |
+| Publishing | GitHub Actions workflow that builds with `tool/build_web.dart` and publishes `build/web` to GitHub Pages on every push to `main` | `.github/workflows/deploy.yml` (new) |
+| Docs | README (start, structure, rule 7, packages), `docs/DESIGN.md` (devices, prototype vs. real app), this file | `README.md`, `docs/` |
+
+**Tests to update** (`test/widget_test.dart`)
+- Settings shows the version and the install state; no Rust line
+- Existing R0/R11 tests keep passing unchanged
+
+**Verification:** `check_rules`, `analyze`, `test`; `flutter run -d chrome` on Windows; then on the iPhone: open the published URL in Safari, add to Home Screen, check icon, full screen and safe areas, open it in airplane mode, publish a small change and see it on the next launch.
+
+**Out of scope:** saving data (R2). Until then the Library still shows the sample mangas.
+
+**Notes from the implementation**
+- Flutter 3.50 is required: it is the first version that turns `viewport-fit=cover` into `MediaQuery` padding on the web.
+- `web/flutter_bootstrap.js` starts Flutter without Flutter's own service worker, which would otherwise replace and unregister ours.
+- The build serves CanvasKit from our own files (`--no-web-resources-cdn`), and `sw.js` precaches only the renderer Safari uses (about 10 MB in total). Chrome's variants are cached the first time they are used.
+
+**Decisions**
+- Host: GitHub Pages from a public GitHub repository (the code is public; user data never leaves the phone). The repository is created and pushed as part of this requirement.
+
+---
+
+## R2 · Local storage on the device
 **Status:** ⚪ Pending
 
-**What:** Rust stores mangas, chapters and preferences on the device.
+**What:** the app stores mangas, chapters and preferences on the device, in the browser: metadata in IndexedDB and page images in the Origin Private File System. It asks for persistent storage (`navigator.storage.persist()`) so iOS does not evict it when space is low. Enclosed in `lib/web/`.
 
 **Visible result:** the theme and accent color are kept after restarting the app.
 
@@ -96,10 +149,10 @@ Source of truth for the project's progress. Updated in the same commit that impl
 
 ---
 
-## R5 · Create chapter from images or folder
+## R5 · Create chapter from images or CBZ/ZIP
 **Status:** ⚪ Pending
 
-**What:** choose images or a folder, order pages (start, end, move, remove, reverse, by name), chapter number and title.
+**What:** choose images, or a CBZ/ZIP file, from the Files app (iOS Safari cannot pick folders). The ZIP is read by our own code with the browser's `DecompressionStream`. Order pages (start, end, move, remove, reverse, by name), chapter number and title.
 
 **Acceptance criteria**
 - [ ] A page can be used as the manga's cover
@@ -117,25 +170,38 @@ Source of truth for the project's progress. Updated in the same commit that impl
 ## R7 · Import PDF
 **Status:** ⚪ Pending
 
-**What:** Rust extracts the pages of a PDF as images to create the chapter with real content.
+**Status:** ⏸ Postponed. Rendering PDF pages on the web needs pdf.js, an external package that would have to be approved and isolated first.
+
+**What:** extract the pages of a PDF as images to create the chapter with real content.
 
 ---
 
-## R8 · Images to PDF
+## R8 · Export chapter or manga as CBZ
 **Status:** ⚪ Pending
 
-**What:** Rust generates a chapter's PDF file from its images.
+**What:** save a chapter, or a whole manga, as a CBZ file (our own ZIP writer) that the user can keep in Files or open in other readers. Replaces "Images to PDF".
 
 ---
 
 ## R9 · Edit chapter
 **Status:** ⚪ Pending
 
-**What:** add pages (PDF, images, folder), reorder, remove and change the number or title of an existing chapter.
+**What:** add pages (images, CBZ/ZIP), reorder, remove and change the number or title of an existing chapter.
 
 **Acceptance criteria**
 - [ ] A page can be used as the manga's cover
 - [ ] Warns when the chapter number already exists (other than its own)
+
+---
+
+## R15 · Storage usage and backup
+**Status:** ⚪ Pending · **Commit:** —
+
+**What:** Settings › Storage shows the space the app uses and what is left (`navigator.storage.estimate()`), and whether storage is persistent. *Export backup* saves everything (mangas, chapters, progress, lists, preferences) to one file that goes to Files or iCloud Drive; *Import backup* restores it.
+
+**Why:** the data lives only in the app; deleting it from the Home Screen or clearing Safari's website data erases it.
+
+**Depends on:** R2.
 
 ---
 
@@ -215,6 +281,6 @@ Also: `ColorPicker` in the catalog and in the `README.md` block table, and `docs
 
 **To define in the plan:** where the action lives; the design does not include it.
 
-**Visible result:** the deleted item disappears and its files are removed from the device.
+**Visible result:** the deleted item disappears and its files are removed from the device's storage.
 
 **Depends on:** R2, R3, R4, R5.

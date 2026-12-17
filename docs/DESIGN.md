@@ -4,7 +4,7 @@ Dec 8, 2026 · @Anonimo
 
 ## Summary
 
-Manga Reader is a mobile app to organize and read your own manga: the user creates mangas, adds chapters to them from PDF or images, and reads them full screen. The reference design is an interactive prototype in the canvas [Manga Reader](https://claude.ai/artifact/BtypCWkrgixHBQktUQXCLf), with a flat, minimalist style, light and dark themes, and a configurable accent color.
+Manga Reader is an iPhone app, installed from Safari as a web app (PWA), to organize and read your own manga offline: the user creates mangas, adds chapters to them from images or CBZ/ZIP files, and reads them full screen. The reference design is an interactive prototype in the canvas [Manga Reader](https://claude.ai/artifact/BtypCWkrgixHBQktUQXCLf), with a flat, minimalist style, light and dark themes, and a configurable accent color.
 
 The prototype covers four tabs (Library, Home, Create and Settings), the view of each manga, creating and editing mangas and chapters, and a reader with three modes. It is shown in six screen sizes, from iPhone 13 to Galaxy A55.
 
@@ -51,10 +51,10 @@ Two options, each in its own card:
 
 ### Create and edit chapter
 
-1. **Source:** *Import from PDF* or *Images to PDF* (several images or a whole folder, sorted by name). When editing, the existing pages are loaded.
+1. **Source:** *Images* (several at once, sorted by name) or a *CBZ/ZIP* file, chosen from the Files app. *Import from PDF* is postponed (R7). When editing, the existing pages are loaded.
 2. **Chapter:** number (the next one is suggested) and optional title. Warns if the number already exists.
 3. **Pages:** numbered thumbnails in three columns, with *First* and *Last* tags. Tapping one shows a bar with move to start, left, right, to end, use as manga cover, and remove. The *Reverse* and *By name* buttons reorder everything.
-4. **Add pages:** From PDF, Images or Folder; new ones go at the end.
+4. **Add pages:** From Images or CBZ/ZIP; new ones go at the end.
 5. **Save:** disabled while something is missing, with the reason below. Saving returns to the manga view with a notice.
 
 ### Settings
@@ -115,12 +115,12 @@ On a real phone, the `auto` mode fills the whole screen and uses the system's sa
 
 ## Prototype versus real app
 
-The canvas is a navigable prototype, not an installable app: everything created or edited is lost on reload. The real app is built in Flutter with an isolated Rust module, requirement by requirement.
+The canvas is a navigable prototype, not an installable app: everything created or edited is lost on reload. The real app is built in Flutter as an installable web app, requirement by requirement.
 
 | Feature | In the prototype | In the real app |
 | --- | --- | --- |
-| Save mangas, chapters and preferences | In memory only | Local storage in Rust |
-| Import PDF | Counts the pages; they appear blank and numbered | Rust extracts each page as an image |
-| Images to PDF | Saves the images as a chapter; does not generate the file | Rust generates the PDF |
+| Save mangas, chapters and preferences | In memory only | On the iPhone, in the browser's storage (IndexedDB and OPFS) |
+| Import PDF | Counts the pages; they appear blank and numbered | Postponed (R7) |
+| Images to PDF | Saves the images as a chapter; does not generate the file | Replaced by exporting a chapter or manga as CBZ (R8) |
 | Sample mangas | Four made-up ones with sample panels | User data |
-| Choose folder on iPhone | Not available in Safari | Native file picker |
+| Choose folder on iPhone | Not available in Safari | Not available either; a CBZ/ZIP file is used instead |

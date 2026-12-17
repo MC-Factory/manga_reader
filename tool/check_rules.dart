@@ -6,14 +6,17 @@
 //  2. A screen (lib/screens) does not import another screen or app.dart.
 //  3. lib/base imports nothing from the project outside lib/base.
 //  4. No external packages: only package:flutter/ and dart:.
-//     Exception: package:flutter_rust_bridge, only inside lib/native.
-//  5. Only lib/main.dart and lib/app.dart import lib/native.
+//  5. Only lib/main.dart and lib/app.dart import lib/web.
+//  6. Only lib/web uses the browser (dart:js_interop, dart:html, package:web).
 //
 // Exits with code 1 if it finds a violation.
 
 import 'dart:io';
 
 final _import = RegExp(r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]''', multiLine: true);
+final _conditional = RegExp(r'''\bif\s*\([^)]*\)\s*['"]([^'"]+)['"]''');
+
+const _browser = ['dart:js_interop', 'dart:js_interop_unsafe', 'dart:js', 'dart:js_util', 'dart:html', 'package:web/'];
 
 void main() {
   final errors = <String>[];
@@ -21,22 +24,26 @@ void main() {
   for (final f in _dartFiles('lib')) {
     final path = f.path.replaceAll('\\', '/');
     final src = f.readAsStringSync();
-    for (final m in _import.allMatches(src)) {
-      final uri = m.group(1)!;
+    final uris = [
+      for (final m in _import.allMatches(src)) m.group(1)!,
+      for (final m in _conditional.allMatches(src)) m.group(1)!,
+    ];
+    for (final uri in uris) {
       final where = '$path → $uri';
+      final inWeb = path.startsWith('lib/web/');
 
-      final inNative = path.startsWith('lib/native/');
-      final approved = uri.startsWith('package:flutter/') ||
-          uri.startsWith('package:manga_reader/') ||
-          (inNative && uri.startsWith('package:flutter_rust_bridge/'));
+      if (_browser.any(uri.startsWith) && !inWeb) {
+        errors.add('Only lib/web/ may use the browser: $where');
+      }
+      final approved = uri.startsWith('package:flutter/') || uri.startsWith('package:manga_reader/');
       if (uri.startsWith('package:') && !approved) {
         errors.add('External package not allowed: $where');
       }
       final local = !uri.startsWith('package:') && !uri.startsWith('dart:');
 
       final target = local ? Uri.parse(path).resolve(uri).path : uri.replaceFirst('package:manga_reader/', 'lib/');
-      if (target.startsWith('lib/native/') && !inNative && path != 'lib/main.dart' && path != 'lib/app.dart') {
-        errors.add('Only main.dart and app.dart may import lib/native/: $where');
+      if (target.startsWith('lib/web/') && !inWeb && path != 'lib/main.dart' && path != 'lib/app.dart') {
+        errors.add('Only main.dart and app.dart may import lib/web/: $where');
       }
 
       if (path.contains('/blocks/')) {
@@ -55,7 +62,7 @@ void main() {
   }
 
   if (errors.isEmpty) {
-    stdout.writeln('✔ Rules OK: independent blocks, isolated Rust, no unapproved packages.');
+    stdout.writeln('✔ Rules OK: independent blocks, isolated browser access, no unapproved packages.');
     return;
   }
   stderr.writeln('✘ ${errors.length} violation(s):');

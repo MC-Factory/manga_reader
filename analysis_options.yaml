@@ -4,10 +4,7 @@ analyzer:
     deprecated_member_use: ignore
   exclude:
     - build/**
-    - lib/native/api/**
-    - lib/native/frb_generated*.dart
-    - native/**
-    - windows/**
+    - web/**
   language:
     strict-casts: true
     strict-raw-types: true

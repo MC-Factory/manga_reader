@@ -15,14 +15,3 @@ build/
 # OS
 .DS_Store
 Thumbs.db
-
-# Platforms: generated artifacts
-**/ios/Pods/
-**/ios/.symlinks/
-**/android/.gradle/
-**/android/local.properties
-**/*.keystore
-**/key.properties
-
-# Rust
-native/target/

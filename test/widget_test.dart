@@ -115,15 +115,16 @@ void main() {
     expect(tester.widget<TextField>(hex).controller!.text, isNot('#008080'));
   });
 
-  testWidgets('Settings shows the engine, or that it is not available', (tester) async {
+  testWidgets('Settings shows the version and whether the app is installed', (tester) async {
     _resize(tester, 360, 1200);
-    await _openSettings(tester); // tests run without Rust
-    expect(find.text('Engine'), findsOneWidget);
-    expect(find.text('not available'), findsOneWidget);
+    await _openSettings(tester); // tests run outside a browser
+    expect(find.text('0.1.0'), findsOneWidget);
+    expect(find.text('In the browser'), findsOneWidget);
+    expect(find.text('Engine'), findsNothing);
 
-    await tester.pumpWidget(const MangaApp(engineVersion: '1.2.3'));
-    expect(find.text('Rust 1.2.3'), findsOneWidget);
-    expect(find.text('not available'), findsNothing);
+    await tester.pumpWidget(const MangaApp(installed: true));
+    expect(find.text('Installed'), findsOneWidget);
+    expect(find.text('In the browser'), findsNothing);
   });
 
   testWidgets('The theme selector is 44 px high', (tester) async {
