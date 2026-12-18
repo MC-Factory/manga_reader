@@ -11,12 +11,14 @@ import 'package:flutter/material.dart';
 
 import 'base/style.dart';
 import 'blocks/floating_tab_bar.dart';
+import 'data/chapter.dart';
 import 'data/manga.dart';
 import 'screens/catalog_screen.dart';
 import 'screens/create_screen.dart';
 import 'screens/library_screen.dart';
 import 'screens/manga_form_screen.dart';
 import 'screens/manga_list_screen.dart';
+import 'screens/manga_screen.dart';
 import 'screens/placeholder_screen.dart';
 import 'screens/settings_screen.dart';
 import 'web/files.dart';
@@ -98,6 +100,7 @@ class MangaApp extends StatefulWidget {
     this.storage,
     this.prefs = const {},
     this.mangas = const [],
+    this.chapters = const [],
     this.persistent = true,
     this.pickImage,
   });
@@ -113,6 +116,9 @@ class MangaApp extends StatefulWidget {
 
   /// Mangas read from [storage] at start.
   final List<Manga> mangas;
+
+  /// Chapters read from [storage] at start.
+  final List<Chapter> chapters;
 
   /// False when the system may clear the data to free space.
   final bool persistent;
@@ -178,6 +184,7 @@ class _MangaAppState extends State<MangaApp> {
           settings: _settings,
           storage: widget.storage,
           mangas: widget.mangas,
+          chapters: widget.chapters,
           installed: widget.installed,
           persistent: widget.persistent,
           pickImage: widget.pickImage,
@@ -198,6 +205,7 @@ class AppShell extends StatefulWidget {
     required this.settings,
     this.storage,
     this.mangas = const [],
+    this.chapters = const [],
     this.installed = false,
     this.persistent = true,
     this.pickImage,
@@ -206,6 +214,7 @@ class AppShell extends StatefulWidget {
   final AppSettings settings;
   final Storage? storage;
   final List<Manga> mangas;
+  final List<Chapter> chapters;
   final bool installed;
   final bool persistent;
   final Future<Uint8List?> Function()? pickImage;
@@ -220,6 +229,7 @@ class _AppShellState extends State<AppShell> {
 
   late final Storage _storage = widget.storage ?? MemoryStorage();
   late List<Manga> _mangas = _sorted(widget.mangas);
+  late final List<Chapter> _chapters = [...widget.chapters];
 
   /// Cover images by file id, loaded once.
   final _coverFiles = <String, ImageProvider>{};
@@ -227,6 +237,13 @@ class _AppShellState extends State<AppShell> {
   _CreateStep _step = _CreateStep.home;
   Manga? _editing;
   String? _notice;
+
+  /// The manga whose view is open (over the Library or Create tab).
+  String? _viewId;
+
+  /// True while the edit form is open from the manga view.
+  bool _viewEditing = false;
+  String? _viewNotice;
 
   static const _tabs = [
     TabItem(Icons.auto_stories_outlined, 'Library'),
@@ -251,6 +268,11 @@ class _AppShellState extends State<AppShell> {
   }
 
   static List<Manga> _sorted(List<Manga> list) => [...list]..sort((a, b) => b.created.compareTo(a.created));
+
+  List<Chapter> _chaptersOf(String mangaId) => [for (final c in _chapters) if (c.mangaId == mangaId) c];
+
+  /// Mangas as screens see them, with the chapter count filled in.
+  List<Manga> get _shown => [for (final m in _mangas) m.copyWith(chapters: _chaptersOf(m.id).length)];
 
   Map<String, ImageProvider> get _covers => {
         for (final m in _mangas)
@@ -299,13 +321,67 @@ class _AppShellState extends State<AppShell> {
     if (!mounted) return;
     setState(() {
       _mangas = _sorted([for (final m in _mangas) if (m.id != id) m, manga]);
-      _step = _CreateStep.home;
       _editing = null;
-      _notice = old == null ? '«${manga.title}» created' : 'Changes saved';
+      if (old == null) {
+        // A new manga opens its view, still without chapters.
+        _step = _CreateStep.home;
+        _notice = null;
+        _openView(id);
+      } else if (_viewEditing) {
+        _viewEditing = false;
+        _viewNotice = 'Changes saved';
+      } else {
+        _step = _CreateStep.home;
+        _notice = 'Changes saved';
+      }
     });
   }
 
+  void _openView(String id) {
+    _viewId = id;
+    _viewEditing = false;
+    _viewNotice = null;
+  }
+
+  void _soon(String what) => setState(() => _viewNotice = '$what comes with a later update.');
+
+  Widget? _view() {
+    final id = _viewId;
+    if (id == null) return null;
+    final manga = _shown.where((m) => m.id == id).firstOrNull;
+    if (manga == null) return null;
+    if (_viewEditing) {
+      return MangaFormScreen(
+        key: ValueKey('view-edit-$id'),
+        manga: manga,
+        cover: _covers[id],
+        onPickCover: _pickCover,
+        onSave: (draft) {
+          _editing = manga;
+          return _saveManga(draft);
+        },
+        onBack: () => setState(() => _viewEditing = false),
+      );
+    }
+    return MangaScreen(
+      manga: manga,
+      cover: _covers[id],
+      chapters: _chaptersOf(id),
+      notice: _viewNotice,
+      onBack: () => setState(() => _viewId = null),
+      onEdit: () => setState(() {
+        _viewEditing = true;
+        _viewNotice = null;
+      }),
+      onContinue: () => _soon('The reader'),
+      onCreateChapter: () => _soon('Creating chapters'),
+      onOpenChapter: (_) => _soon('The reader'),
+      onEditChapter: (_) => _soon('Editing chapters'),
+    );
+  }
+
   void _openTab(int i) => setState(() {
+        _viewId = null;
         if (i == 2 && _tab != 2) {
           _step = _CreateStep.home;
           _notice = null;
@@ -327,7 +403,7 @@ class _AppShellState extends State<AppShell> {
             }),
           ),
         _CreateStep.list => MangaListScreen(
-            mangas: _mangas,
+            mangas: _shown,
             covers: _covers,
             onPick: (m) => setState(() {
               _editing = m;
@@ -342,6 +418,13 @@ class _AppShellState extends State<AppShell> {
             onPickCover: _pickCover,
             onSave: _saveManga,
             onBack: () => setState(() => _step = _editing == null ? _CreateStep.home : _CreateStep.list),
+            onOpenChapters: _editing == null
+                ? null
+                : () => setState(() {
+                      _step = _CreateStep.list;
+                      _openView(_editing!.id);
+                      _editing = null;
+                    }),
           ),
       };
 
@@ -355,8 +438,13 @@ class _AppShellState extends State<AppShell> {
       return Scaffold(backgroundColor: s.bg, body: CatalogScreen(onBack: () => setState(() => _catalog = false)));
     }
 
-    final Widget screen = switch (_tab) {
-      0 => LibraryScreen(mangas: _mangas, covers: _covers, onAdd: () => _openTab(2)),
+    final Widget screen = _view() ?? switch (_tab) {
+      0 => LibraryScreen(
+          mangas: _shown,
+          covers: _covers,
+          onAdd: () => _openTab(2),
+          onOpenManga: (m) => setState(() => _openView(m.id)),
+        ),
       1 => const PlaceholderScreen(title: 'Home', note: 'Continue reading and recents. Built with CoverCard and ProgressLine.'),
       2 => _createTab(),
       _ => SettingsScreen(

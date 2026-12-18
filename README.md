@@ -42,7 +42,7 @@ lib/
     pressable.dart   Touch behavior (shrink on press, semantics)
   blocks/    Building blocks. One file = one independent component.
   screens/   Screens. They only compose blocks.
-  data/      Plain data models (Manga), with JSON for storage.
+  data/      Plain data models (Manga, Chapter), with JSON for storage.
   web/       Door to the browser (dart:js_interop), with a fallback for tests.
     pwa.dart       Installed from the Home Screen or in a browser tab
     storage.dart   Preferences, records and files on the device (IndexedDB)
@@ -107,6 +107,7 @@ There are no layers (no repositories, services or use cases). There are **blocks
 | `ActionCard`      | Panel with icon, title and subtitle that leads somewhere |
 | `FieldRow`        | Label and text field in one panel          |
 | `CoverImage`      | Cover at a fixed size, or its placeholder  |
+| `TagText`         | Short accent label, such as "Reading"     |
 
 ## Approved external packages
 

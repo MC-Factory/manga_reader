@@ -14,6 +14,7 @@ import 'package:manga_reader/blocks/swatch_picker.dart';
 import 'package:manga_reader/blocks/action_card.dart';
 import 'package:manga_reader/blocks/cover_image.dart';
 import 'package:manga_reader/blocks/field_row.dart';
+import 'package:manga_reader/data/chapter.dart';
 import 'package:manga_reader/data/manga.dart';
 import 'package:manga_reader/screens/catalog_screen.dart';
 import 'package:manga_reader/web/storage_memory.dart';
@@ -87,7 +88,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(BlockButton, 'Create manga'));
     await tester.pumpAndSettle();
-    expect(find.text('«Kaze no Uta» created'), findsOneWidget);
+    // Creating opens the new manga's view.
+    expect(find.text('Kaze no Uta'), findsOneWidget);
+    expect(find.text('No chapters yet'), findsOneWidget);
 
     final stored = await storage.list('manga');
     expect(stored, hasLength(1));
@@ -153,6 +156,90 @@ void main() {
     await tester.pumpAndSettle();
     expect(Manga.fromJson((await storage.get('manga', 'x'))!)!.cover, isNull);
     expect(await storage.getFile(saved.cover!), isNull);
+  });
+
+  testWidgets('A Library card opens the manga view; back returns', (tester) async {
+    _resize(tester, 390, 1000);
+    await tester.pumpWidget(const MangaApp(mangas: [Manga(id: 'm', title: 'Solo', created: 1)]));
+    await tester.tap(find.text('Solo'));
+    await tester.pumpAndSettle();
+    expect(find.text('No chapters yet'), findsOneWidget);
+    expect(find.text('No chapters yet. Tap «Create chapter» to add the first one.'), findsOneWidget);
+    expect(find.textContaining('Continue'), findsNothing);
+    expect(tester.widget<FloatingTabBar>(find.byType(FloatingTabBar)).index, 0);
+    await tester.tap(_button('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CoverCard), findsOneWidget);
+  });
+
+  testWidgets('The chapter list shows read, current and newest first', (tester) async {
+    _resize(tester, 390, 1200);
+    await tester.pumpWidget(const MangaApp(
+      mangas: [Manga(id: 'm', title: 'Solo', current: 2, created: 1)],
+      chapters: [
+        Chapter(id: 'c1', mangaId: 'm', number: 1, pages: ['p1', 'p2']),
+        Chapter(id: 'c3', mangaId: 'm', number: 3, title: 'Storm', pages: ['p']),
+        Chapter(id: 'c2', mangaId: 'm', number: 2, pages: ['p1', 'p2', 'p3']),
+        Chapter(id: 'x', mangaId: 'other', number: 9),
+      ],
+    ));
+    expect(find.text('Ch. 2'), findsOneWidget); // Library card
+    await tester.tap(find.text('Solo'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 chapters · reading Ch. 2'), findsOneWidget);
+    expect(find.text('Continue Ch. 2'), findsOneWidget);
+    final ys = [for (final t in ['Chapter 3 · Storm', 'Chapter 2', 'Chapter 1']) tester.getTopLeft(find.text(t)).dy];
+    expect(ys, orderedEquals([...ys]..sort()));
+    expect(find.text('Reading'), findsOneWidget);
+    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    expect(find.text('3 pages'), findsOneWidget);
+    expect(find.text('1 page'), findsOneWidget);
+    expect(_button('Edit chapter 1'), findsOneWidget);
+    await tester.tap(find.text('Continue Ch. 2'));
+    await tester.pumpAndSettle();
+    expect(find.text('The reader comes with a later update.'), findsOneWidget);
+  });
+
+  testWidgets('Edit manga from its view saves and returns to it', (tester) async {
+    _resize(tester, 390, 1000);
+    final storage = MemoryStorage();
+    await tester.pumpWidget(MangaApp(storage: storage, mangas: const [Manga(id: 'm', title: 'Solo', created: 1)]));
+    await tester.tap(find.text('Solo'));
+    await tester.pumpAndSettle();
+    await tester.tap(_button('Edit manga'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Duo');
+    await tester.tap(find.widgetWithText(BlockButton, 'Save changes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Changes saved'), findsOneWidget);
+    expect(find.text('Duo'), findsOneWidget);
+    expect(find.text('No chapters yet'), findsOneWidget);
+    expect(Manga.fromJson((await storage.get('manga', 'm'))!)!.title, 'Duo');
+  });
+
+  testWidgets('From Edit manga, "See chapters" opens the view; back returns to the list', (tester) async {
+    _resize(tester, 390, 1000);
+    await tester.pumpWidget(const MangaApp(mangas: [Manga(id: 'm', title: 'Solo', created: 1)]));
+    await tester.tap(_button('Create'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit manga'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Solo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('See chapters and add one'));
+    await tester.pumpAndSettle();
+    expect(find.text('No chapters yet'), findsOneWidget);
+    expect(tester.widget<FloatingTabBar>(find.byType(FloatingTabBar)).index, 2);
+    await tester.tap(_button('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 chapters'), findsOneWidget);
+  });
+
+  testWidgets('Chapter records round trip; broken ones are skipped', (tester) async {
+    const c = Chapter(id: 'c', mangaId: 'm', number: 4, title: 'T', pages: ['a', 'b'], created: 7);
+    final back = Chapter.fromJson(c.toJson())!;
+    expect([back.id, back.mangaId, back.number, back.title, back.pages, back.created], ['c', 'm', 4, 'T', ['a', 'b'], 7]);
+    expect(Chapter.fromJson({'id': 'c', 'mangaId': 'm', 'number': '4'}), isNull);
   });
 
   testWidgets('Broken manga records are skipped', (tester) async {
@@ -361,7 +448,9 @@ void main() {
   testWidgets('Library cards are not dimmed', (tester) async {
     await tester.pumpWidget(const MangaApp(mangas: _samples));
     final card = find.byType(CoverCard).first;
-    expect(find.descendant(of: card, matching: find.byType(AnimatedOpacity)), findsNothing);
+    // Cards open the manga now, so they are buttons: enabled, never dimmed.
+    final fades = find.descendant(of: card, matching: find.byType(AnimatedOpacity));
+    expect(fades.evaluate().map((e) => (e.widget as AnimatedOpacity).opacity), everyElement(1.0));
     expect(find.descendant(of: card, matching: find.text('Hoshi no Michi')), findsOneWidget);
   });
 

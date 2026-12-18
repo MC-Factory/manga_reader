@@ -39,6 +39,7 @@ class MangaFormScreen extends StatefulWidget {
     required this.onPickCover,
     required this.onSave,
     required this.onBack,
+    this.onOpenChapters,
   });
 
   /// The manga being edited; null to create a new one.
@@ -51,6 +52,9 @@ class MangaFormScreen extends StatefulWidget {
   final Future<Uint8List?> Function() onPickCover;
   final Future<void> Function(MangaDraft draft) onSave;
   final VoidCallback onBack;
+
+  /// Shown only when editing: opens the manga's view.
+  final VoidCallback? onOpenChapters;
 
   @override
   State<MangaFormScreen> createState() => _MangaFormScreenState();
@@ -157,6 +161,15 @@ class _MangaFormScreenState extends State<MangaFormScreen> {
         if (empty) ...[
           SizedBox(height: s.s2),
           Center(child: Text('Write a name to continue.', style: s.caption)),
+        ],
+        if (_editing && widget.onOpenChapters != null) ...[
+          SizedBox(height: s.s2),
+          BlockButton(
+            label: 'See chapters and add one',
+            kind: BlockButtonKind.plain,
+            expand: true,
+            onPressed: _busy ? null : widget.onOpenChapters,
+          ),
         ],
       ],
     );

@@ -26,6 +26,7 @@ import '../blocks/section_label.dart';
 import '../blocks/segmented.dart';
 import '../blocks/surface.dart';
 import '../blocks/swatch_picker.dart';
+import '../blocks/tag_text.dart';
 
 class CatalogScreen extends StatefulWidget {
   const CatalogScreen({super.key, this.onBack});
@@ -122,6 +123,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
           ],
         ])),
         block('Notice', const Notice('Chapter 5 saved.')),
+        block('TagText', const Align(alignment: Alignment.centerLeft, child: TagText('Reading'))),
         block('ActionCard', ActionCard(icon: Icons.library_add_outlined, title: 'Create manga', subtitle: 'Name and cover', onTap: () {})),
         block('FieldRow', FieldRow(label: 'Name', controller: _field, placeholder: 'Title of the manga')),
         block('CoverImage', Row(children: [

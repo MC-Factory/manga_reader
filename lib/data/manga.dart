@@ -21,7 +21,11 @@ class Manga {
 
   /// Id of the cover image in storage, or null without a cover.
   final String? cover;
+
+  /// Number of chapters; the app fills it from the stored chapters.
   final int chapters;
+
+  /// Number of the chapter being read; 0 when none.
   final int current;
   final List<String> lists;
 
@@ -42,11 +46,11 @@ class Manga {
     Color(0xFFD6E8C9),
   ];
 
-  Manga copyWith({String? title, String? cover, bool removeCover = false, int? updated}) => Manga(
+  Manga copyWith({String? title, String? cover, bool removeCover = false, int? chapters, int? updated}) => Manga(
         id: id,
         title: title ?? this.title,
         cover: removeCover ? null : (cover ?? this.cover),
-        chapters: chapters,
+        chapters: chapters ?? this.chapters,
         current: current,
         lists: lists,
         created: created,
