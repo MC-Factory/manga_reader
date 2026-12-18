@@ -12,6 +12,7 @@ import 'screens/catalog_screen.dart';
 import 'screens/library_screen.dart';
 import 'screens/placeholder_screen.dart';
 import 'screens/settings_screen.dart';
+import 'web/storage.dart';
 
 /// Appearance preferences that change live.
 class AppSettings extends ChangeNotifier {
@@ -31,6 +32,32 @@ class AppSettings extends ChangeNotifier {
     if (v == _accent) return;
     _accent = v;
     notifyListeners();
+  }
+
+  /// Preferences as stored on the device.
+  Map<String, Object?> toJson() => {
+        'theme': _mode.name,
+        'accent': _accent.id,
+        if (_accent.picked != null) 'color': _hex(_accent.picked!),
+      };
+
+  /// Restores stored preferences. Anything unknown or broken keeps the default.
+  void load(Map<String, Object?> json) {
+    final theme = json['theme'];
+    _mode = ThemeMode.values.firstWhere((m) => m.name == theme, orElse: () => ThemeMode.system);
+    final accent = json['accent'];
+    final color = _parseHex(json['color']);
+    _accent = accent == 'custom' && color != null
+        ? AccentPreset.custom(color)
+        : AccentPreset.all.firstWhere((a) => a.id == accent, orElse: () => AccentPreset.blue);
+    notifyListeners();
+  }
+
+  static String _hex(Color c) => '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+
+  static Color? _parseHex(Object? v) {
+    if (v is! String || !RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(v)) return null;
+    return Color(0xFF000000 | int.parse(v.substring(1), radix: 16));
   }
 
   StyleData resolve(Brightness platform, {bool highContrast = false}) {
@@ -56,10 +83,19 @@ class _AppScrollBehavior extends MaterialScrollBehavior {
 }
 
 class MangaApp extends StatefulWidget {
-  const MangaApp({super.key, this.installed = false});
+  const MangaApp({super.key, this.installed = false, this.storage, this.prefs = const {}, this.persistent = true});
 
   /// True when the app runs from the Home Screen, not in a browser tab.
   final bool installed;
+
+  /// Where preferences are saved; null keeps them in memory only.
+  final Storage? storage;
+
+  /// Preferences read from [storage] at start.
+  final Map<String, Object?> prefs;
+
+  /// False when the system may clear the data to free space.
+  final bool persistent;
 
   @override
   State<MangaApp> createState() => _MangaAppState();
@@ -67,6 +103,19 @@ class MangaApp extends StatefulWidget {
 
 class _MangaAppState extends State<MangaApp> {
   final _settings = AppSettings();
+
+  @override
+  void initState() {
+    super.initState();
+    _settings.load(widget.prefs);
+    _settings.addListener(_save);
+  }
+
+  void _save() {
+    widget.storage?.writePrefs(_settings.toJson()).catchError((Object e) {
+      debugPrint('Could not save preferences: $e');
+    });
+  }
 
   @override
   void dispose() {
@@ -102,7 +151,7 @@ class _MangaAppState extends State<MangaApp> {
             ),
           );
         },
-        home: AppShell(settings: _settings, installed: widget.installed),
+        home: AppShell(settings: _settings, installed: widget.installed, persistent: widget.persistent),
       ),
     );
   }
@@ -110,10 +159,11 @@ class _MangaAppState extends State<MangaApp> {
 
 /// Main navigation: tabs + floating bar.
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.settings, this.installed = false});
+  const AppShell({super.key, required this.settings, this.installed = false, this.persistent = true});
 
   final AppSettings settings;
   final bool installed;
+  final bool persistent;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -164,6 +214,7 @@ class _AppShellState extends State<AppShell> {
           accent: settings.accent,
           onAccent: (a) => settings.accent = a,
           installed: widget.installed,
+          persistent: widget.persistent,
           onOpenCatalog: () => setState(() => _catalog = true),
         ),
     };

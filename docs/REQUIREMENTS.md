@@ -21,7 +21,7 @@ Source of truth for the project's progress. Updated in the same commit that impl
 | R0 | Base: style, blocks, Library, Settings | 🟢 Done |
 | R1 | Isolated Rust bridge | 🟢 Done · replaced by R14 |
 | R14 | Installable PWA (web only, no Rust) | 🔵 In progress (iPhone check left) |
-| R2 | Local storage on the device | ⚪ Pending |
+| R2 | Local storage on the device | 🟢 Done |
 | R3 | Create and edit manga | ⚪ Pending |
 | R4 | Manga view and chapter list | ⚪ Pending |
 | R5 | Create chapter from images or CBZ/ZIP | ⚪ Pending |
@@ -125,11 +125,43 @@ The table is in the planned order. Since R14 the app is a Progressive Web App fo
 ---
 
 ## R2 · Local storage on the device
-**Status:** ⚪ Pending
+**Status:** 🟢 Done · **Commit:** `R2: Local storage on the device`
 
-**What:** the app stores mangas, chapters and preferences on the device, in the browser: metadata in IndexedDB and page images in the Origin Private File System. It asks for persistent storage (`navigator.storage.persist()`) so iOS does not evict it when space is low. Enclosed in `lib/web/`.
+**What:** the app stores mangas, chapters and preferences on the device, in the browser's IndexedDB. Page images are kept there too, as Blobs: one place for everything makes backup (R15) and deleting (R13) simple, and it works on every iOS version that installs the app. It asks for persistent storage (`navigator.storage.persist()`) so iOS does not evict it when space is low. Enclosed in `lib/web/`.
 
-**Visible result:** the theme and accent color are kept after restarting the app.
+**Visible result:** the theme and accent color (including a custom one) are kept after reloading or reopening the app.
+
+**Acceptance criteria**
+- [x] Theme (System/Light/Dark) and accent color survive F5 in Chrome and closing and reopening the app on the iPhone (checked in Chrome; iPhone pending)
+- [x] A custom accent color comes back with the same hex
+- [x] If storage cannot be opened (private browsing, blocked), the app still starts with the defaults and does not crash
+- [x] The app asks for persistent storage once at start; Settings › Information › Storage shows "Only on this device", or "May be cleared" when the system did not grant it
+- [x] `lib/web/` exposes a small storage API (preferences, records, files) that R3–R5 use without touching IndexedDB
+- [x] Tests cover saving and restoring preferences with an in-memory store
+
+**Plan**
+
+| Item | Change | Files |
+|---|---|---|
+| Storage API | `Storage` in `lib/web/storage.dart`: `open()`, `readPrefs()` / `writePrefs(Map)`, `put/get/delete/list` of JSON records by kind (`manga`, `chapter`), `putFile/getFile/deleteFile` for page bytes, `persist()`. Browser version on IndexedDB (database `manga_reader`, stores `prefs`, `records`, `files`) through `dart:js_interop`; an in-memory version for tests and the VM | `lib/web/storage.dart`, `storage_browser.dart`, `storage_memory.dart` (new) |
+| Preferences | `AppSettings` gets `toJson`/`fromJson` (theme mode, accent id, custom hex). Unknown or broken values fall back to the defaults | `app.dart` |
+| Save on change | `app.dart` listens to `AppSettings` and writes the preferences on every change | `app.dart` |
+| Start | `main.dart` opens storage, reads the preferences and asks for persistence before `runApp`; errors are logged and ignored | `main.dart` |
+| Settings | The Storage row shows whether storage is persistent | `settings_screen.dart`, `app.dart` |
+| Docs | README (structure, `lib/web/`), this file | `README.md`, `docs/REQUIREMENTS.md` |
+
+**Tests to add** (`test/widget_test.dart`)
+- Changing theme and accent writes them; a new `MangaApp` with the stored preferences shows them
+- Custom color round trip; broken stored values give the defaults
+- Storage row text with and without persistence
+
+**Verification:** `check_rules`, `analyze`, `test`; in Chrome: change theme and color, F5, they stay; on the iPhone (after publishing): same, closing the app from the app switcher.
+
+**Notes from the implementation**
+- The browser version was also checked in Chrome with a throwaway build: records by kind, delete, and files as Blobs round-trip through IndexedDB.
+- Headless Chrome does not grant persistent storage, so it shows "May be cleared"; Safari decides on its own, without asking.
+
+**Out of scope:** creating mangas and chapters (R3, R5); the Library keeps showing the sample mangas until R3.
 
 ---
 

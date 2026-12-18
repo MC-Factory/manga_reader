@@ -21,6 +21,7 @@ class SettingsScreen extends StatelessWidget {
     required this.accent,
     required this.onAccent,
     this.installed = false,
+    this.persistent = true,
     this.onOpenCatalog,
   });
 
@@ -31,6 +32,9 @@ class SettingsScreen extends StatelessWidget {
 
   /// True when the app runs from the Home Screen, not in a browser tab.
   final bool installed;
+
+  /// False when the system may clear the stored data to free space.
+  final bool persistent;
   final VoidCallback? onOpenCatalog;
 
   static const _rainbow = SweepGradient(colors: [
@@ -102,7 +106,7 @@ class SettingsScreen extends StatelessWidget {
         SizedBox(height: s.s5),
         const SectionLabel('Information'),
         GroupedList(rows: [
-          GroupRow(title: 'Storage', trailing: Text('Only on this device', style: s.caption)),
+          GroupRow(title: 'Storage', trailing: Text(persistent ? 'Only on this device' : 'May be cleared', style: s.caption)),
           GroupRow(title: 'Version', trailing: Text('0.1.0', style: s.caption)),
           GroupRow(title: 'App', trailing: Text(installed ? 'Installed' : 'In the browser', style: s.caption)),
           if (onOpenCatalog != null) GroupRow(title: 'Component catalog', onTap: onOpenCatalog),

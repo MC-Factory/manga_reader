@@ -11,6 +11,7 @@ import 'package:manga_reader/blocks/hideable.dart';
 import 'package:manga_reader/blocks/segmented.dart';
 import 'package:manga_reader/blocks/swatch_picker.dart';
 import 'package:manga_reader/screens/catalog_screen.dart';
+import 'package:manga_reader/web/storage_memory.dart';
 
 const _black = Color(0xFF111113);
 const _white = Color(0xFFFFFFFF);
@@ -25,8 +26,8 @@ Finder _button(String label) => find.byWidgetPredicate((w) => w is Semantics && 
 
 StyleData _style(WidgetTester tester) => Style.of(tester.element(find.byType(FloatingTabBar)));
 
-Future<void> _openSettings(WidgetTester tester) async {
-  await tester.pumpWidget(const MangaApp());
+Future<void> _openSettings(WidgetTester tester, [Widget app = const MangaApp()]) async {
+  await tester.pumpWidget(app);
   await tester.tap(_button('Settings'));
   await tester.pumpAndSettle();
 }
@@ -125,6 +126,54 @@ void main() {
     await tester.pumpWidget(const MangaApp(installed: true));
     expect(find.text('Installed'), findsOneWidget);
     expect(find.text('In the browser'), findsNothing);
+  });
+
+  testWidgets('Theme and accent color are saved and come back', (tester) async {
+    _resize(tester, 390, 1200);
+    final storage = MemoryStorage();
+    await _openSettings(tester, MangaApp(storage: storage));
+    await tester.tap(find.text('Dark'));
+    await tester.tap(_button('Orange'));
+    await tester.pumpAndSettle();
+    expect(await storage.readPrefs(), {'theme': 'dark', 'accent': 'orange'});
+
+    // A new start with what was stored.
+    await tester.pumpWidget(const SizedBox());
+    await _openSettings(tester, MangaApp(storage: storage, prefs: await storage.readPrefs()));
+    expect(_style(tester).brightness, Brightness.dark);
+    expect(_style(tester).accent, AccentPreset.orange.dark);
+  });
+
+  testWidgets('A custom color comes back with the same hex', (tester) async {
+    _resize(tester, 390, 1200);
+    final storage = MemoryStorage();
+    await _openSettings(tester, MangaApp(storage: storage, prefs: const {'theme': 'light'}));
+    await tester.tap(_button('Custom color'));
+    await tester.pumpAndSettle();
+    final hex = find.descendant(of: find.byType(ColorPicker), matching: find.byType(TextField));
+    await tester.enterText(hex, '#008080');
+    await tester.pumpAndSettle();
+    final prefs = await storage.readPrefs();
+    expect(prefs, {'theme': 'light', 'accent': 'custom', 'color': '#008080'});
+
+    await tester.pumpWidget(const SizedBox());
+    await _openSettings(tester, MangaApp(prefs: prefs));
+    expect(_style(tester).accent, const Color(0xFF008080));
+    expect(tester.widget<SwatchPicker>(find.byType(SwatchPicker)).selected, 6);
+  });
+
+  testWidgets('Broken stored preferences fall back to the defaults', (tester) async {
+    await _openSettings(tester, const MangaApp(prefs: {'theme': 'neon', 'accent': 'custom', 'color': 'teal'}));
+    expect(_style(tester).accent, AccentPreset.blue.light);
+    expect(tester.widget<Segmented<ThemeMode>>(find.byType(Segmented<ThemeMode>)).value, ThemeMode.system);
+  });
+
+  testWidgets('Settings says when the system may clear the data', (tester) async {
+    _resize(tester, 390, 1200);
+    await _openSettings(tester);
+    expect(find.text('Only on this device'), findsOneWidget);
+    await _openSettings(tester, const MangaApp(persistent: false));
+    expect(find.text('May be cleared'), findsOneWidget);
   });
 
   testWidgets('The theme selector is 44 px high', (tester) async {

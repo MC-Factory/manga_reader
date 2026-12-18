@@ -44,6 +44,8 @@ lib/
   screens/   Screens. They only compose blocks.
   data/      Data (sample data for now).
   web/       Door to the browser (dart:js_interop), with a fallback for tests.
+    pwa.dart       Installed from the Home Screen or in a browser tab
+    storage.dart   Preferences, records and files on the device (IndexedDB)
   app.dart   Root: theme, accent color and navigation between screens.
   main.dart  Starts the app.
 web/         Page, manifest, icons and offline service worker (sw.js).
