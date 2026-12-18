@@ -24,7 +24,7 @@ Source of truth for the project's progress. Updated in the same commit that impl
 | R2 | Local storage on the device | 🟢 Done |
 | R3 | Create and edit manga | 🟢 Done |
 | R4 | Manga view and chapter list | 🟢 Done |
-| R5 | Create chapter from images or CBZ/ZIP | ⚪ Pending |
+| R5 | Create chapter from images or CBZ/ZIP | 🟢 Done |
 | R6 | Reader | ⚪ Pending |
 | R15 | Storage usage and backup | ⚪ Pending |
 | R10 | Home: continue reading and recents | ⚪ Pending |
@@ -260,13 +260,51 @@ The table is in the planned order. Since R14 the app is a Progressive Web App fo
 ---
 
 ## R5 · Create chapter from images or CBZ/ZIP
-**Status:** ⚪ Pending
+**Status:** 🟢 Done · **Commit:** `R5: Create chapter from images or CBZ/ZIP`
 
-**What:** choose images, or a CBZ/ZIP file, from the Files app (iOS Safari cannot pick folders). The ZIP is read by our own code with the browser's `DecompressionStream`. Order pages (start, end, move, remove, reverse, by name), chapter number and title.
+**What:** from a manga's view, *Create chapter* opens the New chapter screen, as in the prototype: choose the source, set number and title, put the pages in order and save. The chapter's pages are stored on the device. iOS Safari cannot pick folders and PDF is postponed (R7), so the sources are *Images* and *CBZ/ZIP file*.
+
+**Visible result:** a chapter made from photos or from a CBZ appears in the manga's list with its page count and stays after closing the app.
 
 **Acceptance criteria**
-- [ ] A page can be used as the manga's cover
-- [ ] Warns when the chapter number already exists
+- [x] Source: two cards, *Images* ("Choose the pages; they are sorted by name", several at once) and *CBZ or ZIP file* ("A chapter packed in one file"); both open the system picker (Photos or Files)
+- [x] A CBZ/ZIP is read on the device: only images (JPG, PNG, WebP, GIF), skipping `__MACOSX` and hidden files, sorted by name the way people expect (page2 before page10); stored and deflated entries both work
+- [x] After choosing: a summary panel (file name or "N images", page count) with *Change*
+- [x] Chapter: *Number* (the next one is suggested, numeric keyboard) and *Title* (optional). If the number already exists: "Chapter N already exists; saving replaces it."
+- [x] Pages: "Pages · N" with *Reverse* and *By name*; numbered thumbnails in three columns with *First* and *Last* tags
+- [x] Tapping a page selects it and shows a floating bar: "Page N", move to start, left, right, to end, use as manga cover, remove (44 px buttons with labels)
+- [x] *Save chapter* is disabled while there are no pages or no valid number, with the reason below
+- [x] Saving stores the pages and the chapter, replaces the old chapter with the same number (deleting its files), returns to the manga's view with "Chapter N saved"
+- [x] Pages keep their original quality; only images larger than 3000 px on their long side are reduced. Thumbnails are decoded small so 200 pages do not fill memory
+- [x] "Use as manga cover" sets the cover (reduced to 1200 px, as in R3)
+
+**Plan**
+
+| Item | Change | Files |
+|---|---|---|
+| ZIP reader | Our own reader for the ZIP central directory (no package). Stored entries are copied; deflated ones go through the browser's `DecompressionStream('deflate-raw')` (Safari 16.4+), and through `dart:io` zlib in tests | `lib/web/zip.dart`, `zip_browser.dart`, `zip_vm.dart` (new) |
+| Name order | Natural sort of file names (numbers compared as numbers), used by the picker result, the ZIP and *By name* | `lib/data/page_order.dart` (new) |
+| Blocks | `FieldRow` gets a numeric keyboard option. No other new block: the floating bar is a `Surface` with `CircleIconButton`s, the grid uses `PageThumb`, sources use `ActionCard` | `field_row.dart` |
+| Screen (new) | `ChapterFormScreen`: source, summary, chapter fields, pages grid and the selection bar; keeps the draft order in memory and reports through callbacks (pick images, pick ZIP, use as cover, save, back) | `lib/screens/chapter_form_screen.dart` (new) |
+| App | Opens the screen from *Create chapter*; picks and reads files; on save writes the page files and the chapter record, removes a replaced chapter, updates the list; "use as cover" updates the manga | `app.dart` |
+| Docs | README (structure), this file | `README.md`, `docs/REQUIREMENTS.md` |
+
+**Tests to add** (`test/widget_test.dart`, plus a small ZIP test)
+- ZIP: stored and deflated entries, folders and `__MACOSX` skipped, natural order
+- Natural sort: `p2` < `p10`, case ignored
+- Create a chapter from three images: suggested number, reorder (to end, reverse), save, then the manga view shows "Chapter 1 · 3 pages" and storage has 3 files in that order
+- Clash warning and replacement deletes the old page files; save disabled without pages
+- Use as cover changes the manga's cover
+
+**Verification:** `check_rules`, `analyze`, `test`; in Chrome: a chapter from several images and one from a real CBZ, reorder, F5; on the iPhone: pick photos and a CBZ from Files.
+
+**Notes from the implementation**
+- Checked in Chrome with a real deflated CBZ (`page1`, `page2`, `page3`, `page10`, `page11`): five pages in natural order, selection bar, save, "Chapter 1 saved", and the chapter still there after F5.
+- The CBZ picker accepts any file (`*/*`), because iOS does not know the `.cbz` type and would grey those files out; a file that is not a ZIP shows "That file could not be read. Choose images or a CBZ/ZIP file."
+- Page files are stored as `page-<chapter id>-<index>`.
+- *Continue*, opening a chapter and editing it still show "… comes with a later update." until R6 and R9.
+
+**Out of scope:** reading the chapter (R6), editing a saved chapter (R9), PDF (R7).
 
 ---
 

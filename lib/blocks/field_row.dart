@@ -13,12 +13,16 @@ class FieldRow extends StatelessWidget {
     required this.controller,
     this.placeholder = '',
     this.onChanged,
+    this.numeric = false,
   });
 
   final String label;
   final TextEditingController controller;
   final String placeholder;
   final ValueChanged<String>? onChanged;
+
+  /// Shows the number keyboard.
+  final bool numeric;
 
   @override
   Widget build(BuildContext context) {
@@ -43,6 +47,7 @@ class FieldRow extends StatelessWidget {
               onChanged: onChanged,
               textAlign: TextAlign.right,
               textCapitalization: TextCapitalization.sentences,
+              keyboardType: numeric ? TextInputType.number : TextInputType.text,
               style: s.body,
               cursorColor: s.accent,
               decoration: InputDecoration(

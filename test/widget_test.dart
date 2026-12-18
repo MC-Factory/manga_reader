@@ -17,7 +17,10 @@ import 'package:manga_reader/blocks/field_row.dart';
 import 'package:manga_reader/data/chapter.dart';
 import 'package:manga_reader/data/manga.dart';
 import 'package:manga_reader/screens/catalog_screen.dart';
+import 'package:manga_reader/web/files.dart';
 import 'package:manga_reader/web/storage_memory.dart';
+
+import 'zip_test.dart' show buildZip;
 
 const _black = Color(0xFF111113);
 
@@ -233,6 +236,129 @@ void main() {
     await tester.tap(_button('Back'));
     await tester.pumpAndSettle();
     expect(find.text('0 chapters'), findsOneWidget);
+  });
+
+  group('New chapter', () {
+    /// Three different "images": the same PNG with one extra byte.
+    List<PickedFile> images() => [
+          for (final (i, name) in [(1, 'b.png'), (0, 'a.png'), (2, 'c.png')])
+            PickedFile(name, 'image/png', Uint8List.fromList([..._png, i])),
+        ];
+
+    Future<MemoryStorage> open(WidgetTester tester, {List<Chapter> chapters = const [], FilePicker? picker}) async {
+      _resize(tester, 390, 1500);
+      final storage = MemoryStorage();
+      for (final c in chapters) {
+        await storage.put('chapter', c.id, c.toJson());
+        for (final f in c.pages) {
+          await storage.putFile(f, _png);
+        }
+      }
+      await tester.pumpWidget(MangaApp(
+        storage: storage,
+        mangas: const [Manga(id: 'm', title: 'Solo', created: 1)],
+        chapters: chapters,
+        filePicker: picker ?? ({String accept = '', bool multiple = false}) async => images(),
+      ));
+      await tester.tap(find.text('Solo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create chapter'));
+      await tester.pumpAndSettle();
+      return storage;
+    }
+
+    testWidgets('From images: order, reverse, save', (tester) async {
+      final storage = await open(tester);
+      expect(find.text('New chapter'), findsOneWidget);
+      await tester.tap(find.text('Images'));
+      await tester.pumpAndSettle();
+      expect(find.text('3 images'), findsOneWidget);
+      expect(find.text('Pages · 3'), findsOneWidget);
+      expect(tester.widget<TextField>(find.byType(TextField).first).controller!.text, '1');
+
+      // a, b, c → move a to the end → b, c, a → reverse → a, c, b
+      await tester.tap(_button('Page 1, First'));
+      await tester.pumpAndSettle();
+      expect(find.text('Page 1'), findsOneWidget);
+      await tester.tap(_button('Move to end'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reverse'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(BlockButton, 'Save chapter'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Chapter 1 saved'), findsOneWidget);
+      expect(find.text('Chapter 1'), findsOneWidget);
+      expect(find.text('3 pages'), findsOneWidget);
+      final stored = Chapter.fromJson((await storage.list('chapter')).single)!;
+      expect([for (final f in stored.pages) (await storage.getFile(f))!.last], [0, 2, 1]);
+    });
+
+    testWidgets('A clash is announced and saving replaces the old chapter', (tester) async {
+      final storage = await open(tester, chapters: const [Chapter(id: 'old', mangaId: 'm', number: 1, pages: ['old-p'])]);
+      await tester.tap(find.text('Images'));
+      await tester.pumpAndSettle();
+      final number = find.byType(TextField).first;
+      expect(tester.widget<TextField>(number).controller!.text, '2');
+      await tester.enterText(number, '1');
+      await tester.pumpAndSettle();
+      expect(find.text('Chapter 1 already exists; saving replaces it.'), findsOneWidget);
+      await tester.tap(find.widgetWithText(BlockButton, 'Save chapter'));
+      await tester.pumpAndSettle();
+      expect(await storage.getFile('old-p'), isNull);
+      expect(await storage.get('chapter', 'old'), isNull);
+      expect(await storage.list('chapter'), hasLength(1));
+      expect(find.text('Chapter 1'), findsOneWidget);
+    });
+
+    testWidgets('Save is disabled without pages or number', (tester) async {
+      await open(tester, picker: ({String accept = '', bool multiple = false}) async => images().take(1).toList());
+      await tester.tap(find.text('Images'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, '');
+      await tester.pumpAndSettle();
+      expect(find.text('Write a chapter number.'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, '4');
+      await tester.tap(_button('Page 1, First'));
+      await tester.pumpAndSettle();
+      await tester.tap(_button('Remove page'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add at least one page.'), findsOneWidget);
+      expect(tester.widget<BlockButton>(find.widgetWithText(BlockButton, 'Save chapter')).onPressed, isNull);
+    });
+
+    testWidgets('A page can become the manga cover', (tester) async {
+      final storage = await open(tester);
+      await tester.tap(find.text('Images'));
+      await tester.pumpAndSettle();
+      await tester.tap(_button('Page 3, Last'));
+      await tester.pumpAndSettle();
+      await tester.tap(_button('Use as manga cover'));
+      await tester.pumpAndSettle();
+      expect(find.text('Page 3 is now the manga cover.'), findsOneWidget);
+      final manga = Manga.fromJson((await storage.get('manga', 'm'))!)!;
+      expect((await storage.getFile(manga.cover!))!.last, 2);
+    });
+
+    testWidgets('From a CBZ file', (tester) async {
+      final cbz = buildZip([('p2.png', [..._png, 7], false), ('p10.png', [..._png, 8], true)]);
+      final storage = await open(tester, picker: ({String accept = '', bool multiple = false}) async => [PickedFile('Vol 1.cbz', '', cbz)]);
+      await tester.tap(find.text('CBZ or ZIP file'));
+      await tester.pumpAndSettle();
+      expect(find.text('Vol 1.cbz'), findsOneWidget);
+      expect(find.text('2 pages'), findsOneWidget);
+      await tester.tap(find.widgetWithText(BlockButton, 'Save chapter'));
+      await tester.pumpAndSettle();
+      final stored = Chapter.fromJson((await storage.list('chapter')).single)!;
+      expect([for (final f in stored.pages) (await storage.getFile(f))!.last], [7, 8]);
+    });
+
+    testWidgets('A file that is not a ZIP shows a notice', (tester) async {
+      await open(tester, picker: ({String accept = '', bool multiple = false}) async => [PickedFile('x.pdf', '', Uint8List(50))]);
+      await tester.tap(find.text('CBZ or ZIP file'));
+      await tester.pumpAndSettle();
+      expect(find.text('That file could not be read. Choose images or a CBZ/ZIP file.'), findsOneWidget);
+    });
   });
 
   testWidgets('Chapter records round trip; broken ones are skipped', (tester) async {

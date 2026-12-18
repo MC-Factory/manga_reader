@@ -43,10 +43,12 @@ lib/
   blocks/    Building blocks. One file = one independent component.
   screens/   Screens. They only compose blocks.
   data/      Plain data models (Manga, Chapter), with JSON for storage.
+    page_order.dart  Natural name order (page2 before page10) and image names
   web/       Door to the browser (dart:js_interop), with a fallback for tests.
     pwa.dart       Installed from the Home Screen or in a browser tab
     storage.dart   Preferences, records and files on the device (IndexedDB)
     files.dart     System file picker and image shrinking
+    zip.dart       Reads the images of a CBZ/ZIP file on the device
   app.dart   Root: theme, accent color and navigation between screens.
   main.dart  Starts the app.
 web/         Page, manifest, icons and offline service worker (sw.js).

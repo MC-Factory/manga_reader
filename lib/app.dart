@@ -13,7 +13,9 @@ import 'base/style.dart';
 import 'blocks/floating_tab_bar.dart';
 import 'data/chapter.dart';
 import 'data/manga.dart';
+import 'data/page_order.dart';
 import 'screens/catalog_screen.dart';
+import 'screens/chapter_form_screen.dart';
 import 'screens/create_screen.dart';
 import 'screens/library_screen.dart';
 import 'screens/manga_form_screen.dart';
@@ -24,6 +26,7 @@ import 'screens/settings_screen.dart';
 import 'web/files.dart';
 import 'web/storage.dart';
 import 'web/storage_memory.dart';
+import 'web/zip.dart';
 
 /// Appearance preferences that change live.
 class AppSettings extends ChangeNotifier {
@@ -103,6 +106,7 @@ class MangaApp extends StatefulWidget {
     this.chapters = const [],
     this.persistent = true,
     this.pickImage,
+    this.filePicker,
   });
 
   /// True when the app runs from the Home Screen, not in a browser tab.
@@ -125,6 +129,9 @@ class MangaApp extends StatefulWidget {
 
   /// Chooses an image; by default the system picker. Tests replace it.
   final Future<Uint8List?> Function()? pickImage;
+
+  /// Chooses files for a chapter; by default the system picker. Tests replace it.
+  final FilePicker? filePicker;
 
   @override
   State<MangaApp> createState() => _MangaAppState();
@@ -188,11 +195,14 @@ class _MangaAppState extends State<MangaApp> {
           installed: widget.installed,
           persistent: widget.persistent,
           pickImage: widget.pickImage,
+          filePicker: widget.filePicker,
         ),
       ),
     );
   }
 }
+
+typedef FilePicker = Future<List<PickedFile>> Function({String accept, bool multiple});
 
 /// Steps inside the Create tab.
 enum _CreateStep { home, list, form }
@@ -209,6 +219,7 @@ class AppShell extends StatefulWidget {
     this.installed = false,
     this.persistent = true,
     this.pickImage,
+    this.filePicker,
   });
 
   final AppSettings settings;
@@ -218,6 +229,7 @@ class AppShell extends StatefulWidget {
   final bool installed;
   final bool persistent;
   final Future<Uint8List?> Function()? pickImage;
+  final FilePicker? filePicker;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -244,6 +256,13 @@ class _AppShellState extends State<AppShell> {
   /// True while the edit form is open from the manga view.
   bool _viewEditing = false;
   String? _viewNotice;
+
+  /// True while the New chapter form is open from the manga view.
+  bool _viewChapter = false;
+
+  /// Bytes of the pages chosen in the New chapter form, by draft id.
+  final _draftPages = <String, Uint8List>{};
+  int _draftCounter = 0;
 
   static const _tabs = [
     TabItem(Icons.auto_stories_outlined, 'Library'),
@@ -295,17 +314,17 @@ class _AppShellState extends State<AppShell> {
     return shrinkImage(files.first.bytes);
   }
 
-  Future<void> _saveManga(MangaDraft draft) async {
+  /// Writes a manga (new when [old] is null) and its cover; returns it.
+  Future<Manga> _storeManga(Manga? old, MangaDraft draft) async {
     final now = DateTime.now().millisecondsSinceEpoch;
-    final old = _editing;
-    final id = old?.id ?? '${now.toRadixString(36)}${Random().nextInt(1 << 30).toRadixString(36)}';
+    final id = old?.id ?? _newId(now);
     var manga = old?.copyWith(title: draft.title, updated: now) ??
         Manga(id: id, title: draft.title, created: now, updated: now);
 
     final previous = old?.cover;
     if (draft.newCover != null) {
       final file = 'cover-$id-${now.toRadixString(36)}';
-      await _storage.putFile(file, draft.newCover!, type: 'image/jpeg');
+      await _storage.putFile(file, draft.newCover!, type: _imageType(draft.newCover!));
       _coverFiles[file] = MemoryImage(draft.newCover!);
       manga = manga.copyWith(cover: file);
     } else if (draft.removeCover) {
@@ -317,10 +336,28 @@ class _AppShellState extends State<AppShell> {
       await _storage.deleteFile(previous);
       _coverFiles.remove(previous);
     }
+    _mangas = _sorted([for (final m in _mangas) if (m.id != id) m, manga]);
+    return manga;
+  }
+
+  static String _newId(int now) => '${now.toRadixString(36)}${Random().nextInt(1 << 30).toRadixString(36)}';
+
+  static String _imageType(Uint8List b) {
+    bool at(int i, List<int> sig) => b.length >= i + sig.length && [for (var k = 0; k < sig.length; k++) b[i + k]].join(',') == sig.join(',');
+    if (at(0, [0xFF, 0xD8])) return 'image/jpeg';
+    if (at(0, [0x89, 0x50, 0x4E, 0x47])) return 'image/png';
+    if (at(0, [0x47, 0x49, 0x46])) return 'image/gif';
+    if (at(8, [0x57, 0x45, 0x42, 0x50])) return 'image/webp';
+    return 'application/octet-stream';
+  }
+
+  Future<void> _saveManga(MangaDraft draft) async {
+    final old = _editing;
+    final manga = await _storeManga(old, draft);
+    final id = manga.id;
 
     if (!mounted) return;
     setState(() {
-      _mangas = _sorted([for (final m in _mangas) if (m.id != id) m, manga]);
       _editing = null;
       if (old == null) {
         // A new manga opens its view, still without chapters.
@@ -340,7 +377,80 @@ class _AppShellState extends State<AppShell> {
   void _openView(String id) {
     _viewId = id;
     _viewEditing = false;
+    _viewChapter = false;
     _viewNotice = null;
+    _draftPages.clear();
+  }
+
+  Future<List<PickedFile>> _pick({required String accept, bool multiple = false}) =>
+      (widget.filePicker ?? pickFiles)(accept: accept, multiple: multiple);
+
+  /// Keeps the bytes of a page in the draft and returns its grid entry.
+  Future<DraftPage> _draft(String name, Uint8List bytes) async {
+    final kept = await shrinkImage(bytes, maxSide: 3000, quality: 0.9, onlyIfLarger: true);
+    final id = 'd${_draftCounter++}';
+    _draftPages[id] = kept;
+    return DraftPage(id: id, name: name, thumb: ResizeImage(MemoryImage(kept), width: 240, policy: ResizeImagePolicy.fit));
+  }
+
+  Future<PagesSource?> _pickImages() async {
+    final files = [for (final f in await _pick(accept: 'image/*', multiple: true)) if (isImageName(f.name) || f.type.startsWith('image/')) f];
+    if (files.isEmpty) return null;
+    files.sort((a, b) => naturalCompare(a.name, b.name));
+    _draftPages.clear();
+    final pages = [for (final f in files) await _draft(f.name, f.bytes)];
+    return PagesSource(pages.length == 1 ? '1 image' : '${pages.length} images', pages);
+  }
+
+  Future<PagesSource?> _pickZip() async {
+    // No type filter: iOS does not know the CBZ type and would grey it out.
+    final files = await _pick(accept: '*/*');
+    if (files.isEmpty) return null;
+    final images = await readZipImages(files.first.bytes);
+    _draftPages.clear();
+    final pages = [for (final z in images) await _draft(z.name, z.bytes)];
+    return PagesSource(files.first.name, pages);
+  }
+
+  Future<void> _useAsCover(String mangaId, String pageId) async {
+    final bytes = _draftPages[pageId];
+    final manga = _mangas.where((m) => m.id == mangaId).firstOrNull;
+    if (bytes == null || manga == null) return;
+    final cover = await shrinkImage(bytes);
+    await _storeManga(manga, MangaDraft(title: manga.title, newCover: cover));
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _saveChapter(Manga manga, ChapterDraft draft) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final id = _newId(now);
+    final pages = <String>[];
+    for (var i = 0; i < draft.pageIds.length; i++) {
+      final bytes = _draftPages[draft.pageIds[i]]!;
+      final file = 'page-$id-$i';
+      await _storage.putFile(file, bytes, type: _imageType(bytes));
+      pages.add(file);
+    }
+    final chapter = Chapter(id: id, mangaId: manga.id, number: draft.number, title: draft.title, pages: pages, created: now);
+    await _storage.put('chapter', id, chapter.toJson());
+
+    // A chapter with the same number is replaced: its record and pages go.
+    final replaced = [for (final c in _chaptersOf(manga.id)) if (c.number == draft.number) c];
+    for (final old in replaced) {
+      await _storage.delete('chapter', old.id);
+      for (final f in old.pages) {
+        await _storage.deleteFile(f);
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _chapters
+        ..removeWhere((c) => replaced.contains(c))
+        ..add(chapter);
+      _draftPages.clear();
+      _viewChapter = false;
+      _viewNotice = 'Chapter ${draft.number} saved';
+    });
   }
 
   void _soon(String what) => setState(() => _viewNotice = '$what comes with a later update.');
@@ -363,6 +473,23 @@ class _AppShellState extends State<AppShell> {
         onBack: () => setState(() => _viewEditing = false),
       );
     }
+    if (_viewChapter) {
+      final numbers = {for (final c in _chaptersOf(id)) c.number};
+      return ChapterFormScreen(
+        key: ValueKey('new-chapter-$id'),
+        mangaTitle: manga.title,
+        existingNumbers: numbers,
+        suggestedNumber: numbers.isEmpty ? 1 : numbers.reduce(max) + 1,
+        onPickImages: _pickImages,
+        onPickZip: _pickZip,
+        onUseAsCover: (pageId) => _useAsCover(id, pageId),
+        onSave: (draft) => _saveChapter(manga, draft),
+        onBack: () => setState(() {
+          _viewChapter = false;
+          _draftPages.clear();
+        }),
+      );
+    }
     return MangaScreen(
       manga: manga,
       cover: _covers[id],
@@ -374,7 +501,10 @@ class _AppShellState extends State<AppShell> {
         _viewNotice = null;
       }),
       onContinue: () => _soon('The reader'),
-      onCreateChapter: () => _soon('Creating chapters'),
+      onCreateChapter: () => setState(() {
+        _viewChapter = true;
+        _viewNotice = null;
+      }),
       onOpenChapter: (_) => _soon('The reader'),
       onEditChapter: (_) => _soon('Editing chapters'),
     );

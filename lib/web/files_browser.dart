@@ -40,10 +40,14 @@ Future<List<PickedFile>> pickFiles({required String accept, required bool multip
   return done.future;
 }
 
-Future<Uint8List> shrinkImage(Uint8List bytes, {required int maxSide, required double quality}) async {
+Future<Uint8List> shrinkImage(Uint8List bytes, {required int maxSide, required double quality, required bool onlyIfLarger}) async {
   try {
     final bitmap = await _createImageBitmap(_Blob([bytes.toJS].toJS)).toDart;
     final scale = math.min(1.0, maxSide / math.max(bitmap.width, bitmap.height));
+    if (onlyIfLarger && scale >= 1) {
+      bitmap.close();
+      return bytes;
+    }
     final w = math.max(1, (bitmap.width * scale).round());
     final h = math.max(1, (bitmap.height * scale).round());
     final canvas = _document.createElement('canvas') as _Canvas

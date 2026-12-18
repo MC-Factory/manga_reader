@@ -20,6 +20,7 @@ Future<List<PickedFile>> pickFiles({String accept = '*/*', bool multiple = false
     impl.pickFiles(accept: accept, multiple: multiple);
 
 /// Redraws an image so its long side is at most [maxSide] px and returns
-/// it as JPEG. On any error it returns the original bytes.
-Future<Uint8List> shrinkImage(Uint8List bytes, {int maxSide = 1200, double quality = 0.85}) =>
-    impl.shrinkImage(bytes, maxSide: maxSide, quality: quality);
+/// it as JPEG. With [onlyIfLarger], an image that already fits is returned
+/// as it is. On any error it returns the original bytes.
+Future<Uint8List> shrinkImage(Uint8List bytes, {int maxSide = 1200, double quality = 0.85, bool onlyIfLarger = false}) =>
+    impl.shrinkImage(bytes, maxSide: maxSide, quality: quality, onlyIfLarger: onlyIfLarger);
