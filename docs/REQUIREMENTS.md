@@ -22,7 +22,7 @@ Source of truth for the project's progress. Updated in the same commit that impl
 | R1 | Isolated Rust bridge | 🟢 Done · replaced by R14 |
 | R14 | Installable PWA (web only, no Rust) | 🔵 In progress (iPhone check left) |
 | R2 | Local storage on the device | 🟢 Done |
-| R3 | Create and edit manga | ⚪ Pending |
+| R3 | Create and edit manga | 🟢 Done |
 | R4 | Manga view and chapter list | ⚪ Pending |
 | R5 | Create chapter from images or CBZ/ZIP | ⚪ Pending |
 | R6 | Reader | ⚪ Pending |
@@ -166,11 +166,51 @@ The table is in the planned order. Since R14 the app is a Progressive Web App fo
 ---
 
 ## R3 · Create and edit manga
-**Status:** ⚪ Pending
+**Status:** 🟢 Done · **Commit:** `R3: Create and edit manga`
 
-**What:** Create tab with two options: *Create manga* (name and cover) and *Edit manga*.
+**What:** Create tab with two options, as in the prototype: *Create manga* (name and cover) and *Edit manga* (pick one from a list, change its name or cover). Mangas are saved on the device (R2) and the Library shows them instead of the sample mangas.
 
-**Visible result:** the manga appears in the Library and persists.
+**Visible result:** a manga created on the iPhone appears in the Library with its cover and is still there after closing the app.
+
+**Acceptance criteria**
+- [x] Create home: title "Create", a one-line hint, and two cards: *Create manga* ("Name and cover; add chapters afterwards") and *Edit manga* ("Change name or cover")
+- [x] Manga form: Cover section (preview 112 × 160, note, *Upload image* / *Change image*, *Remove*) and Name row; the button says *Create manga* or *Save changes* and is disabled while the name is empty, with the reason below
+- [x] The cover is chosen from Photos or Files; it is reduced to at most 1200 px on its long side (JPEG) before saving, so a 12 MP photo does not fill memory
+- [x] A manga without a cover shows a flat placeholder color, always the same for that manga
+- [x] Saving returns to Create home with a notice ("«Name» created" / "Changes saved"); the back button returns without saving
+- [x] Edit manga: list of mangas with a small cover, name and number of chapters; empty state when there are none
+- [x] Library: shows the saved mangas, newest first; the sample mangas are gone; with no mangas it says "No mangas yet" and the + still opens Create
+- [x] Changing a cover deletes the old image from storage
+- [x] Everything persists after F5 / closing the app (checked in Chrome; iPhone pending)
+
+**Plan**
+
+| Item | Change | Files |
+|---|---|---|
+| Model | `Manga` with id, title, cover file id, created/updated, plus `toJson`/`fromJson`. Chapters and progress stay at 0 until R4–R6. Placeholder color picked from the id. The sample mangas go away; the filter lists (All, Favorites, Reading, To read) stay as they are until R12 | `lib/data/manga.dart` (new), `lib/data/sample.dart` (removed) |
+| File picker | `pickFiles(accept:, multiple:)` opens the system picker with a hidden `<input type=file>` and returns name, type and bytes. `shrinkImage(bytes, maxSide)` redraws on a canvas and returns JPEG. Outside the browser: no files, bytes unchanged | `lib/web/files.dart`, `files_browser.dart`, `files_vm.dart` (new) |
+| Blocks (new) | `ActionCard`: accent icon tile, title, subtitle, chevron. `FieldRow`: label on the left, text field on the right, inside a panel. `CoverImage`: image or flat placeholder with optional text, fixed size and radius | `lib/blocks/action_card.dart`, `field_row.dart`, `cover_image.dart` (new) |
+| Screens (new) | `CreateScreen`: home with the two cards and the notice; `MangaListScreen`: edit picker; `MangaFormScreen`: cover + name + save. They compose blocks and report through callbacks | `lib/screens/create_screen.dart`, `manga_list_screen.dart`, `manga_form_screen.dart` (new) |
+| Library | Receives the real list and the covers; empty state | `library_screen.dart` |
+| App | Loads mangas and covers at start, saves and deletes through `Storage`, decides navigation inside the Create tab (home → list → form) and from the Library + | `app.dart`, `main.dart` |
+| Catalog and docs | The three new blocks in the catalog (rule 8) and in the README table | `catalog_screen.dart`, `README.md` |
+
+**Tests to add** (`test/widget_test.dart`)
+- Create a manga with name only: it appears in the Library and in storage; the save button is disabled with an empty name
+- Edit its name: Library and storage change; changing the cover deletes the old file
+- A new start with the stored records shows the same mangas
+- Library empty state; Create home cards; new blocks render on their own (rule 5)
+
+**Verification:** `check_rules`, `analyze`, `test`; in Chrome: create two mangas (one with a cover), F5, edit one; on the iPhone: create one with a photo from the gallery, close the app and open it again.
+
+**Notes from the implementation**
+- Checked in Chrome with a 3000 × 4000 photo: the picker opens, the cover is saved as a 14 KB JPEG, and the manga and its cover are back after F5.
+- The Library's filters (Favorites, Reading, To read) stay empty for new mangas until R12.
+
+**Out of scope:** the manga view and "See chapters and add one" (R4); deleting a manga (R13); lists (R12).
+
+**Decisions**
+- After saving, the app returns to Create home with a notice. When R4 exists, creating will open the new manga's view, as the design says.
 
 ---
 

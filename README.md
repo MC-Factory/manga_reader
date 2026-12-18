@@ -42,10 +42,11 @@ lib/
     pressable.dart   Touch behavior (shrink on press, semantics)
   blocks/    Building blocks. One file = one independent component.
   screens/   Screens. They only compose blocks.
-  data/      Data (sample data for now).
+  data/      Plain data models (Manga), with JSON for storage.
   web/       Door to the browser (dart:js_interop), with a fallback for tests.
     pwa.dart       Installed from the Home Screen or in a browser tab
     storage.dart   Preferences, records and files on the device (IndexedDB)
+    files.dart     System file picker and image shrinking
   app.dart   Root: theme, accent color and navigation between screens.
   main.dart  Starts the app.
 web/         Page, manifest, icons and offline service worker (sw.js).
@@ -103,6 +104,9 @@ There are no layers (no repositories, services or use cases). There are **blocks
 | `Notice`          | Short notice                               |
 | `EdgeFade`        | Fade content under the bars                |
 | `Hideable`        | Show/hide floating controls                |
+| `ActionCard`      | Panel with icon, title and subtitle that leads somewhere |
+| `FieldRow`        | Label and text field in one panel          |
+| `CoverImage`      | Cover at a fixed size, or its placeholder  |
 
 ## Approved external packages
 

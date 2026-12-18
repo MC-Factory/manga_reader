@@ -12,12 +12,15 @@ import '../blocks/cover_card.dart';
 import '../blocks/edge_fade.dart';
 import '../blocks/search_field.dart';
 import '../blocks/surface.dart';
-import '../data/sample.dart';
+import '../data/manga.dart';
 
 class LibraryScreen extends StatefulWidget {
-  const LibraryScreen({super.key, this.mangas = sampleMangas, this.onOpenManga, this.onAdd});
+  const LibraryScreen({super.key, this.mangas = const [], this.covers = const {}, this.onOpenManga, this.onAdd});
 
   final List<Manga> mangas;
+
+  /// Cover images by manga id; a manga without one shows its color.
+  final Map<String, ImageProvider> covers;
   final ValueChanged<Manga>? onOpenManga;
   final VoidCallback? onAdd;
 
@@ -48,7 +51,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
           child: EdgeFade(
             top: top + headerHeight,
             child: items.isEmpty
-                ? Center(child: Text('No results', style: s.caption.copyWith(fontSize: 14)))
+                ? Center(
+                    child: Text(
+                      widget.mangas.isEmpty ? 'No mangas yet. Tap + to add one.' : 'No results',
+                      style: s.caption.copyWith(fontSize: 14),
+                    ),
+                  )
                 : GridView.builder(
                     padding: EdgeInsets.fromLTRB(s.s4, top + headerHeight + s.s4, s.s4, pad.bottom + 100),
                     gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
@@ -61,7 +69,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     itemCount: items.length,
                     itemBuilder: (_, i) => CoverCard(
                       title: items[i].title,
-                      subtitle: 'Ch. ${items[i].current}',
+                      subtitle: items[i].chapters == 0 ? 'No chapters' : 'Ch. ${items[i].current}',
+                      image: widget.covers[items[i].id],
                       placeholderColor: items[i].color,
                       onTap: widget.onOpenManga == null ? null : () => widget.onOpenManga!(items[i]),
                     ),
@@ -108,7 +117,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     radius: s.rPill,
                     padding: EdgeInsets.symmetric(horizontal: s.s1),
                     child: ChipBar<String>(
-                      options: [for (final l in sampleLists) ChipOption(l.$1, l.$2)],
+                      options: [for (final l in mangaLists) ChipOption(l.$1, l.$2)],
                       value: _list,
                       onChanged: (v) => setState(() => _list = v),
                     ),

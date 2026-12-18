@@ -5,12 +5,15 @@
 import 'package:flutter/material.dart';
 
 import '../base/style.dart';
+import '../blocks/action_card.dart';
 import '../blocks/block_button.dart';
 import '../blocks/chip_bar.dart';
 import '../blocks/circle_icon_button.dart';
 import '../blocks/color_picker.dart';
 import '../blocks/cover_card.dart';
+import '../blocks/cover_image.dart';
 import '../blocks/edge_fade.dart';
+import '../blocks/field_row.dart';
 import '../blocks/floating_tab_bar.dart';
 import '../blocks/grouped_list.dart';
 import '../blocks/hideable.dart';
@@ -41,6 +44,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
   int _swatch = 0;
   Color _color = const Color(0xFF007AFF);
   bool _visible = true;
+  final _field = TextEditingController();
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -112,6 +122,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
           ],
         ])),
         block('Notice', const Notice('Chapter 5 saved.')),
+        block('ActionCard', ActionCard(icon: Icons.library_add_outlined, title: 'Create manga', subtitle: 'Name and cover', onTap: () {})),
+        block('FieldRow', FieldRow(label: 'Name', controller: _field, placeholder: 'Title of the manga')),
+        block('CoverImage', Row(children: [
+          const CoverImage(color: Color(0xFFD9CBEF), label: 'No cover'),
+          SizedBox(width: s.s3),
+          const CoverImage(color: Color(0xFFC6E3E0), width: 34, height: 48, radius: 7),
+        ])),
         block('EdgeFade', SizedBox(
           height: 120,
           child: EdgeFade(top: 40, bottom: 40, child: ColoredBox(color: s.accent)),

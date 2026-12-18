@@ -3,16 +3,25 @@
 // and builds the main navigation. It is the only place that knows all
 // the screens; screens do not know each other.
 
+import 'dart:math';
+import 'dart:typed_data';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import 'base/style.dart';
 import 'blocks/floating_tab_bar.dart';
+import 'data/manga.dart';
 import 'screens/catalog_screen.dart';
+import 'screens/create_screen.dart';
 import 'screens/library_screen.dart';
+import 'screens/manga_form_screen.dart';
+import 'screens/manga_list_screen.dart';
 import 'screens/placeholder_screen.dart';
 import 'screens/settings_screen.dart';
+import 'web/files.dart';
 import 'web/storage.dart';
+import 'web/storage_memory.dart';
 
 /// Appearance preferences that change live.
 class AppSettings extends ChangeNotifier {
@@ -83,7 +92,15 @@ class _AppScrollBehavior extends MaterialScrollBehavior {
 }
 
 class MangaApp extends StatefulWidget {
-  const MangaApp({super.key, this.installed = false, this.storage, this.prefs = const {}, this.persistent = true});
+  const MangaApp({
+    super.key,
+    this.installed = false,
+    this.storage,
+    this.prefs = const {},
+    this.mangas = const [],
+    this.persistent = true,
+    this.pickImage,
+  });
 
   /// True when the app runs from the Home Screen, not in a browser tab.
   final bool installed;
@@ -94,8 +111,14 @@ class MangaApp extends StatefulWidget {
   /// Preferences read from [storage] at start.
   final Map<String, Object?> prefs;
 
+  /// Mangas read from [storage] at start.
+  final List<Manga> mangas;
+
   /// False when the system may clear the data to free space.
   final bool persistent;
+
+  /// Chooses an image; by default the system picker. Tests replace it.
+  final Future<Uint8List?> Function()? pickImage;
 
   @override
   State<MangaApp> createState() => _MangaAppState();
@@ -151,19 +174,41 @@ class _MangaAppState extends State<MangaApp> {
             ),
           );
         },
-        home: AppShell(settings: _settings, installed: widget.installed, persistent: widget.persistent),
+        home: AppShell(
+          settings: _settings,
+          storage: widget.storage,
+          mangas: widget.mangas,
+          installed: widget.installed,
+          persistent: widget.persistent,
+          pickImage: widget.pickImage,
+        ),
       ),
     );
   }
 }
 
-/// Main navigation: tabs + floating bar.
+/// Steps inside the Create tab.
+enum _CreateStep { home, list, form }
+
+/// Main navigation: tabs + floating bar. Also keeps the mangas and their
+/// covers, and saves them through [storage].
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.settings, this.installed = false, this.persistent = true});
+  const AppShell({
+    super.key,
+    required this.settings,
+    this.storage,
+    this.mangas = const [],
+    this.installed = false,
+    this.persistent = true,
+    this.pickImage,
+  });
 
   final AppSettings settings;
+  final Storage? storage;
+  final List<Manga> mangas;
   final bool installed;
   final bool persistent;
+  final Future<Uint8List?> Function()? pickImage;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -172,6 +217,16 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _tab = 0;
   bool _catalog = false;
+
+  late final Storage _storage = widget.storage ?? MemoryStorage();
+  late List<Manga> _mangas = _sorted(widget.mangas);
+
+  /// Cover images by file id, loaded once.
+  final _coverFiles = <String, ImageProvider>{};
+
+  _CreateStep _step = _CreateStep.home;
+  Manga? _editing;
+  String? _notice;
 
   static const _tabs = [
     TabItem(Icons.auto_stories_outlined, 'Library'),
@@ -186,6 +241,7 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     widget.settings.addListener(_refresh);
+    _loadCovers();
   }
 
   @override
@@ -193,6 +249,101 @@ class _AppShellState extends State<AppShell> {
     widget.settings.removeListener(_refresh);
     super.dispose();
   }
+
+  static List<Manga> _sorted(List<Manga> list) => [...list]..sort((a, b) => b.created.compareTo(a.created));
+
+  Map<String, ImageProvider> get _covers => {
+        for (final m in _mangas)
+          if (m.cover != null && _coverFiles[m.cover] != null) m.id: _coverFiles[m.cover]!,
+      };
+
+  Future<void> _loadCovers() async {
+    for (final m in _mangas) {
+      final id = m.cover;
+      if (id == null || _coverFiles.containsKey(id)) continue;
+      final bytes = await _storage.getFile(id);
+      if (bytes != null && mounted) setState(() => _coverFiles[id] = MemoryImage(bytes));
+    }
+  }
+
+  Future<Uint8List?> _pickCover() async {
+    if (widget.pickImage != null) return widget.pickImage!();
+    final files = await pickFiles(accept: 'image/*');
+    if (files.isEmpty) return null;
+    return shrinkImage(files.first.bytes);
+  }
+
+  Future<void> _saveManga(MangaDraft draft) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final old = _editing;
+    final id = old?.id ?? '${now.toRadixString(36)}${Random().nextInt(1 << 30).toRadixString(36)}';
+    var manga = old?.copyWith(title: draft.title, updated: now) ??
+        Manga(id: id, title: draft.title, created: now, updated: now);
+
+    final previous = old?.cover;
+    if (draft.newCover != null) {
+      final file = 'cover-$id-${now.toRadixString(36)}';
+      await _storage.putFile(file, draft.newCover!, type: 'image/jpeg');
+      _coverFiles[file] = MemoryImage(draft.newCover!);
+      manga = manga.copyWith(cover: file);
+    } else if (draft.removeCover) {
+      manga = manga.copyWith(removeCover: true);
+    }
+    await _storage.put('manga', id, manga.toJson());
+    // The record now points to the new cover; the old file can go.
+    if (previous != null && previous != manga.cover) {
+      await _storage.deleteFile(previous);
+      _coverFiles.remove(previous);
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _mangas = _sorted([for (final m in _mangas) if (m.id != id) m, manga]);
+      _step = _CreateStep.home;
+      _editing = null;
+      _notice = old == null ? '«${manga.title}» created' : 'Changes saved';
+    });
+  }
+
+  void _openTab(int i) => setState(() {
+        if (i == 2 && _tab != 2) {
+          _step = _CreateStep.home;
+          _notice = null;
+        }
+        _tab = i;
+      });
+
+  Widget _createTab() => switch (_step) {
+        _CreateStep.home => CreateScreen(
+            notice: _notice,
+            onCreate: () => setState(() {
+              _editing = null;
+              _notice = null;
+              _step = _CreateStep.form;
+            }),
+            onEdit: () => setState(() {
+              _notice = null;
+              _step = _CreateStep.list;
+            }),
+          ),
+        _CreateStep.list => MangaListScreen(
+            mangas: _mangas,
+            covers: _covers,
+            onPick: (m) => setState(() {
+              _editing = m;
+              _step = _CreateStep.form;
+            }),
+            onBack: () => setState(() => _step = _CreateStep.home),
+          ),
+        _CreateStep.form => MangaFormScreen(
+            key: ValueKey(_editing?.id ?? 'new'),
+            manga: _editing,
+            cover: _covers[_editing?.id],
+            onPickCover: _pickCover,
+            onSave: _saveManga,
+            onBack: () => setState(() => _step = _editing == null ? _CreateStep.home : _CreateStep.list),
+          ),
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -205,9 +356,9 @@ class _AppShellState extends State<AppShell> {
     }
 
     final Widget screen = switch (_tab) {
-      0 => LibraryScreen(onAdd: () => setState(() => _tab = 2)),
+      0 => LibraryScreen(mangas: _mangas, covers: _covers, onAdd: () => _openTab(2)),
       1 => const PlaceholderScreen(title: 'Home', note: 'Continue reading and recents. Built with CoverCard and ProgressLine.'),
-      2 => const PlaceholderScreen(title: 'Create', note: 'Create manga and edit manga. Built with GroupedList, Surface and BlockButton.'),
+      2 => _createTab(),
       _ => SettingsScreen(
           themeMode: settings.mode,
           onThemeMode: (m) => settings.mode = m,
@@ -229,7 +380,7 @@ class _AppShellState extends State<AppShell> {
             right: 0,
             bottom: (pad.bottom - 4).clamp(12.0, 60.0),
             child: Center(
-              child: FloatingTabBar(items: _tabs, index: _tab, onChanged: (i) => setState(() => _tab = i)),
+              child: FloatingTabBar(items: _tabs, index: _tab, onChanged: _openTab),
             ),
           ),
         ],

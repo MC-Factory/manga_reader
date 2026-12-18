@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,10 +11,30 @@ import 'package:manga_reader/blocks/floating_tab_bar.dart';
 import 'package:manga_reader/blocks/hideable.dart';
 import 'package:manga_reader/blocks/segmented.dart';
 import 'package:manga_reader/blocks/swatch_picker.dart';
+import 'package:manga_reader/blocks/action_card.dart';
+import 'package:manga_reader/blocks/cover_image.dart';
+import 'package:manga_reader/blocks/field_row.dart';
+import 'package:manga_reader/data/manga.dart';
 import 'package:manga_reader/screens/catalog_screen.dart';
 import 'package:manga_reader/web/storage_memory.dart';
 
 const _black = Color(0xFF111113);
+
+const _samples = [
+  Manga(id: 'a', title: 'Hoshi no Michi', chapters: 24, current: 12, lists: ['fav', 'read'], created: 4),
+  Manga(id: 'b', title: 'Umi to Kaze', chapters: 52, current: 48, lists: ['read'], created: 3),
+  Manga(id: 'c', title: 'Kuro Neko', chapters: 9, current: 5, lists: ['fav', 'later'], created: 2),
+  Manga(id: 'd', title: 'Tsuki Gari', chapters: 31, current: 1, lists: ['later'], created: 1),
+];
+
+/// A 1×1 PNG, as if picked from Photos.
+final _png = Uint8List.fromList(const [
+  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+  0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8, 0xCF, 0xC0, 0xF0,
+  0x1F, 0x00, 0x05, 0x00, 0x01, 0xFF, 0x89, 0x99, 0x3D, 0x1D, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45,
+  0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+]);
 const _white = Color(0xFFFFFFFF);
 
 void _resize(WidgetTester tester, double width, [double height = 800]) {
@@ -34,8 +55,125 @@ Future<void> _openSettings(WidgetTester tester, [Widget app = const MangaApp()])
 
 void main() {
   testWidgets('The app starts on the Library', (tester) async {
-    await tester.pumpWidget(const MangaApp());
+    await tester.pumpWidget(const MangaApp(mangas: _samples));
     expect(find.text('Hoshi no Michi'), findsOneWidget);
+  });
+
+  testWidgets('An empty Library invites to add a manga', (tester) async {
+    await tester.pumpWidget(const MangaApp());
+    expect(find.text('No mangas yet. Tap + to add one.'), findsOneWidget);
+    await tester.tap(_button('Add manga'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ActionCard), findsNWidgets(2));
+  });
+
+  testWidgets('Create a manga: it shows in the Library and is stored', (tester) async {
+    _resize(tester, 390, 1000);
+    final storage = MemoryStorage();
+    await tester.pumpWidget(MangaApp(storage: storage, pickImage: () async => _png));
+    await tester.tap(_button('Create'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create manga'));
+    await tester.pumpAndSettle();
+
+    // Disabled until there is a name.
+    expect(find.text('Write a name to continue.'), findsOneWidget);
+    expect(tester.widget<BlockButton>(find.widgetWithText(BlockButton, 'Create manga')).onPressed, isNull);
+
+    await tester.tap(find.text('Upload image'));
+    await tester.pumpAndSettle();
+    expect(find.text('New cover ready.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Kaze no Uta');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(BlockButton, 'Create manga'));
+    await tester.pumpAndSettle();
+    expect(find.text('«Kaze no Uta» created'), findsOneWidget);
+
+    final stored = await storage.list('manga');
+    expect(stored, hasLength(1));
+    final manga = Manga.fromJson(stored.single)!;
+    expect(manga.title, 'Kaze no Uta');
+    expect(await storage.getFile(manga.cover!), _png);
+
+    await tester.tap(_button('Library'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kaze no Uta'), findsOneWidget);
+    expect(find.text('No chapters'), findsOneWidget);
+    final card = tester.widget<CoverCard>(find.byType(CoverCard));
+    expect(card.image, isA<MemoryImage>());
+
+    // A new start with what was stored shows the same manga.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(MangaApp(storage: storage, mangas: [manga]));
+    await tester.pumpAndSettle();
+    expect(find.text('Kaze no Uta'), findsOneWidget);
+    expect(tester.widget<CoverCard>(find.byType(CoverCard)).image, isA<MemoryImage>());
+  });
+
+  testWidgets('Edit a manga: name and cover change, the old cover is deleted', (tester) async {
+    _resize(tester, 390, 1000);
+    final storage = MemoryStorage();
+    const old = Manga(id: 'x', title: 'Old name', cover: 'cover-x-1', created: 1);
+    await storage.put('manga', 'x', old.toJson());
+    await storage.putFile('cover-x-1', _png);
+    await tester.pumpWidget(MangaApp(storage: storage, mangas: const [old], pickImage: () async => Uint8List.fromList([..._png])));
+    await tester.pumpAndSettle();
+
+    await tester.tap(_button('Create'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit manga'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 chapters'), findsOneWidget);
+    await tester.tap(find.text('Old name'));
+    await tester.pumpAndSettle();
+    expect(find.text('Current cover. Upload another to change it.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'New name');
+    await tester.tap(find.text('Change image'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(BlockButton, 'Save changes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Changes saved'), findsOneWidget);
+
+    final saved = Manga.fromJson((await storage.get('manga', 'x'))!)!;
+    expect(saved.title, 'New name');
+    expect(saved.cover, isNot('cover-x-1'));
+    expect(await storage.getFile('cover-x-1'), isNull);
+    expect(await storage.getFile(saved.cover!), isNotNull);
+
+    // Removing the cover deletes its file too.
+    await tester.tap(find.text('Edit manga'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New name'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(find.text('No cover'), findsOneWidget);
+    await tester.tap(find.widgetWithText(BlockButton, 'Save changes'));
+    await tester.pumpAndSettle();
+    expect(Manga.fromJson((await storage.get('manga', 'x'))!)!.cover, isNull);
+    expect(await storage.getFile(saved.cover!), isNull);
+  });
+
+  testWidgets('Broken manga records are skipped', (tester) async {
+    expect(Manga.fromJson({'title': 'No id'}), isNull);
+    expect(Manga.fromJson({'id': 'a', 'title': 'Ok', 'lists': [1, 'fav'], 'chapters': 'x'})!.lists, ['fav']);
+  });
+
+  testWidgets('New blocks work on their own, without a Style above', (tester) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(
+      home: Material(
+        child: Column(children: [
+          const ActionCard(icon: Icons.add, title: 'Title', subtitle: 'Subtitle'),
+          FieldRow(label: 'Name', controller: controller),
+          const CoverImage(label: 'No cover'),
+        ]),
+      ),
+    ));
+    expect(find.text('Subtitle'), findsOneWidget);
+    expect(find.text('No cover'), findsOneWidget);
   });
 
   testWidgets('A block works on its own, without a Style above', (tester) async {
@@ -211,7 +349,7 @@ void main() {
 
   testWidgets('No scroll bars, and the mouse can drag the list', (tester) async {
     _resize(tester, 360, 500);
-    await tester.pumpWidget(const MangaApp());
+    await tester.pumpWidget(const MangaApp(mangas: _samples));
     expect(find.byType(RawScrollbar), findsNothing);
     expect(find.byType(Scrollbar), findsNothing);
     final before = tester.getTopLeft(find.byType(CoverCard).first).dy;
@@ -221,7 +359,7 @@ void main() {
   }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
 
   testWidgets('Library cards are not dimmed', (tester) async {
-    await tester.pumpWidget(const MangaApp());
+    await tester.pumpWidget(const MangaApp(mangas: _samples));
     final card = find.byType(CoverCard).first;
     expect(find.descendant(of: card, matching: find.byType(AnimatedOpacity)), findsNothing);
     expect(find.descendant(of: card, matching: find.text('Hoshi no Michi')), findsOneWidget);
@@ -230,7 +368,7 @@ void main() {
   testWidgets('Two columns on phones, more on wide windows', (tester) async {
     Future<int> columns(double width) async {
       _resize(tester, width);
-      await tester.pumpWidget(const MangaApp());
+      await tester.pumpWidget(const MangaApp(mangas: _samples));
       await tester.pumpAndSettle();
       final cards = find.byType(CoverCard);
       expect(tester.getSize(cards.first).width, lessThanOrEqualTo(220));
@@ -245,7 +383,7 @@ void main() {
 
   testWidgets('Filters and Add manga share a pill', (tester) async {
     _resize(tester, 360);
-    await tester.pumpWidget(const MangaApp());
+    await tester.pumpWidget(const MangaApp(mangas: _samples));
     expect(tester.getTopRight(_button('Filters')), tester.getTopLeft(_button('Add manga')));
     await tester.tap(_button('Filters'));
     await tester.pumpAndSettle();
