@@ -11,6 +11,7 @@ class Manga {
     this.cover,
     this.chapters = 0,
     this.current = 0,
+    this.page = 0,
     this.lists = const [],
     this.created = 0,
     this.updated = 0,
@@ -27,6 +28,9 @@ class Manga {
 
   /// Number of the chapter being read; 0 when none.
   final int current;
+
+  /// Page index (0 = first) reached in the [current] chapter.
+  final int page;
   final List<String> lists;
 
   /// Milliseconds since epoch.
@@ -46,12 +50,13 @@ class Manga {
     Color(0xFFD6E8C9),
   ];
 
-  Manga copyWith({String? title, String? cover, bool removeCover = false, int? chapters, int? updated}) => Manga(
+  Manga copyWith({String? title, String? cover, bool removeCover = false, int? chapters, int? current, int? page, int? updated}) => Manga(
         id: id,
         title: title ?? this.title,
         cover: removeCover ? null : (cover ?? this.cover),
         chapters: chapters ?? this.chapters,
-        current: current,
+        current: current ?? this.current,
+        page: page ?? this.page,
         lists: lists,
         created: created,
         updated: updated ?? this.updated,
@@ -63,6 +68,7 @@ class Manga {
         'cover': cover,
         'chapters': chapters,
         'current': current,
+        'page': page,
         'lists': lists,
         'created': created,
         'updated': updated,
@@ -82,6 +88,7 @@ class Manga {
       cover: cover is String ? cover : null,
       chapters: n(j['chapters']),
       current: n(j['current']),
+      page: n(j['page']),
       lists: lists is List ? [for (final l in lists) if (l is String) l] : const [],
       created: n(j['created']),
       updated: n(j['updated']),

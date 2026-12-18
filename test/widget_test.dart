@@ -9,6 +9,7 @@ import 'package:manga_reader/blocks/color_picker.dart';
 import 'package:manga_reader/blocks/cover_card.dart';
 import 'package:manga_reader/blocks/floating_tab_bar.dart';
 import 'package:manga_reader/blocks/hideable.dart';
+import 'package:manga_reader/blocks/progress_line.dart';
 import 'package:manga_reader/blocks/segmented.dart';
 import 'package:manga_reader/blocks/swatch_picker.dart';
 import 'package:manga_reader/blocks/action_card.dart';
@@ -17,6 +18,7 @@ import 'package:manga_reader/blocks/field_row.dart';
 import 'package:manga_reader/data/chapter.dart';
 import 'package:manga_reader/data/manga.dart';
 import 'package:manga_reader/screens/catalog_screen.dart';
+import 'package:manga_reader/screens/reader_screen.dart';
 import 'package:manga_reader/web/files.dart';
 import 'package:manga_reader/web/storage_memory.dart';
 
@@ -200,7 +202,8 @@ void main() {
     expect(_button('Edit chapter 1'), findsOneWidget);
     await tester.tap(find.text('Continue Ch. 2'));
     await tester.pumpAndSettle();
-    expect(find.text('The reader comes with a later update.'), findsOneWidget);
+    expect(find.text('Page 1 of 3'), findsOneWidget);
+    expect(find.text('Chapter 2'), findsOneWidget);
   });
 
   testWidgets('Edit manga from its view saves and returns to it', (tester) async {
@@ -361,6 +364,153 @@ void main() {
     });
   });
 
+  group('Reader', () {
+    const solo = Manga(id: 'm', title: 'Solo', created: 1);
+    const chapters = [
+      Chapter(id: 'c1', mangaId: 'm', number: 1, pages: ['c1-0', 'c1-1', 'c1-2']),
+      Chapter(id: 'c2', mangaId: 'm', number: 2, pages: ['c2-0', 'c2-1']),
+    ];
+
+    /// Opens the reader on [chapter]. Without [files] the pages cannot be
+    /// read and keep a screen-high placeholder.
+    Future<MemoryStorage> open(WidgetTester tester, {Map<String, Object?> prefs = const {}, bool files = true, String chapter = 'Chapter 1'}) async {
+      _resize(tester, 390, 800);
+      final storage = MemoryStorage();
+      await storage.put('manga', 'm', solo.toJson());
+      if (files) {
+        for (final c in chapters) {
+          for (final f in c.pages) {
+            await storage.putFile(f, _png);
+          }
+        }
+      }
+      await tester.pumpWidget(MangaApp(storage: storage, prefs: prefs, mangas: const [solo], chapters: chapters));
+      await tester.tap(find.text('Solo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(chapter));
+      await tester.pumpAndSettle();
+      return storage;
+    }
+
+    bool controlsVisible(WidgetTester tester) => tester.widgetList<Hideable>(find.byType(Hideable)).every((h) => h.visible);
+
+    testWidgets('Opens full screen; a tap shows or hides the controls', (tester) async {
+      await open(tester);
+      expect(find.byType(FloatingTabBar), findsNothing);
+      expect(find.text('Page 1 of 3'), findsOneWidget);
+      expect(find.text('Chapter 1'), findsOneWidget);
+      expect(controlsVisible(tester), isTrue);
+      await tester.tapAt(const Offset(195, 400));
+      await tester.pumpAndSettle();
+      expect(tester.widgetList<Hideable>(find.byType(Hideable)).any((h) => h.visible), isFalse);
+      await tester.tapAt(const Offset(195, 400));
+      await tester.pumpAndSettle();
+      expect(controlsVisible(tester), isTrue);
+      await tester.tap(_button('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(FloatingTabBar), findsOneWidget);
+      expect(find.text('Continue Ch. 1'), findsOneWidget);
+    });
+
+    testWidgets('Manga goes right to left; Western left to right; the mode is kept', (tester) async {
+      final storage = await open(tester);
+      expect(tester.getCenter(_button('Next page')).dx, lessThan(tester.getCenter(_button('Previous page')).dx));
+      expect(tester.widget<ProgressLine>(find.byType(ProgressLine)).reverse, isTrue);
+      await tester.tap(_button('Next page'));
+      await tester.pumpAndSettle();
+      expect(find.text('Page 2 of 3'), findsOneWidget);
+      // Swiping right also moves forward in Manga mode.
+      await tester.drag(find.byType(PageView), const Offset(300, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Page 3 of 3'), findsOneWidget);
+      final barHeight = tester.getSize(find.byType(Segmented<ReaderMode>)).height;
+
+      await tester.tap(find.text('Western'));
+      await tester.pumpAndSettle();
+      expect(find.text('Page 3 of 3'), findsOneWidget);
+      expect(tester.getCenter(_button('Next page')).dx, greaterThan(tester.getCenter(_button('Previous page')).dx));
+      expect(tester.widget<ProgressLine>(find.byType(ProgressLine)).reverse, isFalse);
+      await tester.drag(find.byType(PageView), const Offset(300, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Page 2 of 3'), findsOneWidget);
+      expect(tester.getSize(find.byType(Segmented<ReaderMode>)).height, barHeight);
+      expect((await storage.readPrefs())['reader'], 'western');
+    });
+
+    testWidgets('Past the last page opens the next chapter; the last one says so', (tester) async {
+      await open(tester);
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(_button('Next page'));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Chapter 2'), findsNWidgets(2)); // top bar and announcement
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('Page 1 of 2'), findsOneWidget);
+
+      await tester.tap(_button('Previous page'));
+      await tester.pumpAndSettle();
+      expect(find.text('Page 3 of 3'), findsNothing); // announcement first
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('Page 3 of 3'), findsOneWidget);
+
+      await tester.tap(_button('Next page'));
+      await tester.pumpAndSettle();
+      await tester.tap(_button('Next page'));
+      await tester.pumpAndSettle();
+      await tester.tap(_button('Next page'));
+      await tester.pumpAndSettle();
+      expect(find.text('Last chapter'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('Page 2 of 2'), findsOneWidget);
+    });
+
+    testWidgets('Progress is saved and Continue reopens that page', (tester) async {
+      final storage = await open(tester);
+      for (var i = 0; i < 4; i++) {
+        await tester.tap(_button('Next page'));
+        await tester.pumpAndSettle();
+      }
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('Page 2 of 2'), findsOneWidget);
+      await tester.tap(_button('Back'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Continue Ch. 2'), findsOneWidget);
+      expect(find.text('Reading'), findsOneWidget);
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      final saved = Manga.fromJson((await storage.get('manga', 'm'))!)!;
+      expect([saved.current, saved.page], [2, 1]);
+
+      await tester.tap(find.text('Continue Ch. 2'));
+      await tester.pumpAndSettle();
+      expect(find.text('Page 2 of 2'), findsOneWidget);
+    });
+
+    testWidgets('Scroll: pages one below another, no arrows, pull at the end for the next chapter', (tester) async {
+      await open(tester, prefs: const {'reader': 'scroll'}, files: false);
+      expect(find.byType(CustomScrollView), findsOneWidget);
+      expect(_button('Next page'), findsNothing);
+      expect(find.text('Page 1 of 3'), findsOneWidget);
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      expect(find.text('Page 3 of 3'), findsOneWidget);
+      expect(find.text('Chapter 1'), findsOneWidget); // reaching the end does not change chapter
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(find.text('Chapter 2'), findsNWidgets(2));
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('Page 1 of 2'), findsOneWidget);
+    });
+
+    testWidgets('Manga records keep the page; old ones without it still load', (tester) async {
+      final back = Manga.fromJson(const Manga(id: 'a', title: 'A', current: 3, page: 7).toJson())!;
+      expect([back.current, back.page], [3, 7]);
+      expect(Manga.fromJson({'id': 'a', 'title': 'A', 'current': 2})!.page, 0);
+    });
+  });
+
   testWidgets('Chapter records round trip; broken ones are skipped', (tester) async {
     const c = Chapter(id: 'c', mangaId: 'm', number: 4, title: 'T', pages: ['a', 'b'], created: 7);
     final back = Chapter.fromJson(c.toJson())!;
@@ -486,7 +636,7 @@ void main() {
     await tester.tap(find.text('Dark'));
     await tester.tap(_button('Orange'));
     await tester.pumpAndSettle();
-    expect(await storage.readPrefs(), {'theme': 'dark', 'accent': 'orange'});
+    expect(await storage.readPrefs(), {'theme': 'dark', 'accent': 'orange', 'reader': 'manga'});
 
     // A new start with what was stored.
     await tester.pumpWidget(const SizedBox());
@@ -505,7 +655,7 @@ void main() {
     await tester.enterText(hex, '#008080');
     await tester.pumpAndSettle();
     final prefs = await storage.readPrefs();
-    expect(prefs, {'theme': 'light', 'accent': 'custom', 'color': '#008080'});
+    expect(prefs, {'theme': 'light', 'accent': 'custom', 'color': '#008080', 'reader': 'manga'});
 
     await tester.pumpWidget(const SizedBox());
     await _openSettings(tester, MangaApp(prefs: prefs));

@@ -3,6 +3,7 @@
 // and builds the main navigation. It is the only place that knows all
 // the screens; screens do not know each other.
 
+import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -22,6 +23,7 @@ import 'screens/manga_form_screen.dart';
 import 'screens/manga_list_screen.dart';
 import 'screens/manga_screen.dart';
 import 'screens/placeholder_screen.dart';
+import 'screens/reader_screen.dart';
 import 'screens/settings_screen.dart';
 import 'web/files.dart';
 import 'web/storage.dart';
@@ -32,9 +34,19 @@ import 'web/zip.dart';
 class AppSettings extends ChangeNotifier {
   ThemeMode _mode = ThemeMode.system;
   AccentPreset _accent = AccentPreset.blue;
+  ReaderMode _reader = ReaderMode.manga;
 
   ThemeMode get mode => _mode;
   AccentPreset get accent => _accent;
+
+  /// Reading mode, the same for all mangas.
+  ReaderMode get reader => _reader;
+
+  set reader(ReaderMode v) {
+    if (v == _reader) return;
+    _reader = v;
+    notifyListeners();
+  }
 
   set mode(ThemeMode v) {
     if (v == _mode) return;
@@ -53,12 +65,15 @@ class AppSettings extends ChangeNotifier {
         'theme': _mode.name,
         'accent': _accent.id,
         if (_accent.picked != null) 'color': _hex(_accent.picked!),
+        'reader': _reader.name,
       };
 
   /// Restores stored preferences. Anything unknown or broken keeps the default.
   void load(Map<String, Object?> json) {
     final theme = json['theme'];
     _mode = ThemeMode.values.firstWhere((m) => m.name == theme, orElse: () => ThemeMode.system);
+    final reader = json['reader'];
+    _reader = ReaderMode.values.firstWhere((m) => m.name == reader, orElse: () => ReaderMode.manga);
     final accent = json['accent'];
     final color = _parseHex(json['color']);
     _accent = accent == 'custom' && color != null
@@ -260,6 +275,14 @@ class _AppShellState extends State<AppShell> {
   /// True while the New chapter form is open from the manga view.
   bool _viewChapter = false;
 
+  /// Number of the chapter open in the reader, and its starting page.
+  int? _reading;
+  int _readingPage = 0;
+
+  /// Progress not yet written to storage.
+  Timer? _progressTimer;
+  Manga? _unsaved;
+
   /// Bytes of the pages chosen in the New chapter form, by draft id.
   final _draftPages = <String, Uint8List>{};
   int _draftCounter = 0;
@@ -283,6 +306,7 @@ class _AppShellState extends State<AppShell> {
   @override
   void dispose() {
     widget.settings.removeListener(_refresh);
+    _flushProgress();
     super.dispose();
   }
 
@@ -378,6 +402,7 @@ class _AppShellState extends State<AppShell> {
     _viewId = id;
     _viewEditing = false;
     _viewChapter = false;
+    _reading = null;
     _viewNotice = null;
     _draftPages.clear();
   }
@@ -453,6 +478,33 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
+  void _openReader(int number, int page) => setState(() {
+        _reading = number;
+        _readingPage = page;
+        _viewNotice = null;
+      });
+
+  /// Keeps where the user is; writes it shortly after, not on every page.
+  void _progress(String mangaId, Chapter chapter, int page) {
+    final manga = _mangas.where((m) => m.id == mangaId).firstOrNull;
+    if (manga == null || (manga.current == chapter.number && manga.page == page)) return;
+    final updated = manga.copyWith(current: chapter.number, page: page);
+    setState(() => _mangas = [for (final m in _mangas) m.id == mangaId ? updated : m]);
+    _unsaved = updated;
+    _progressTimer?.cancel();
+    _progressTimer = Timer(const Duration(milliseconds: 600), _flushProgress);
+  }
+
+  void _flushProgress() {
+    _progressTimer?.cancel();
+    final manga = _unsaved;
+    _unsaved = null;
+    if (manga == null) return;
+    _storage.put('manga', manga.id, manga.toJson()).catchError((Object e) {
+      debugPrint('Could not save progress: $e');
+    });
+  }
+
   void _soon(String what) => setState(() => _viewNotice = '$what comes with a later update.');
 
   Widget? _view() {
@@ -471,6 +523,24 @@ class _AppShellState extends State<AppShell> {
           return _saveManga(draft);
         },
         onBack: () => setState(() => _viewEditing = false),
+      );
+    }
+    final reading = _reading;
+    if (reading != null) {
+      return ReaderScreen(
+        key: ValueKey('reader-$id'),
+        title: manga.title,
+        chapters: _chaptersOf(id),
+        chapter: reading,
+        page: _readingPage,
+        mode: widget.settings.reader,
+        loadPage: _storage.getFile,
+        onMode: (m) => widget.settings.reader = m,
+        onProgress: (c, p) => _progress(id, c, p),
+        onBack: () {
+          _flushProgress();
+          setState(() => _reading = null);
+        },
       );
     }
     if (_viewChapter) {
@@ -500,12 +570,18 @@ class _AppShellState extends State<AppShell> {
         _viewEditing = true;
         _viewNotice = null;
       }),
-      onContinue: () => _soon('The reader'),
+      onContinue: () {
+        final chapters = _chaptersOf(id);
+        if (chapters.isEmpty) return;
+        final current = manga.current;
+        if (chapters.any((c) => c.number == current)) return _openReader(current, manga.page);
+        _openReader(chapters.map((c) => c.number).reduce(min), 0);
+      },
       onCreateChapter: () => setState(() {
         _viewChapter = true;
         _viewNotice = null;
       }),
-      onOpenChapter: (_) => _soon('The reader'),
+      onOpenChapter: (c) => _openReader(c.number, c.number == manga.current ? manga.page : 0),
       onEditChapter: (_) => _soon('Editing chapters'),
     );
   }
@@ -587,6 +663,9 @@ class _AppShellState extends State<AppShell> {
           onOpenCatalog: () => setState(() => _catalog = true),
         ),
     };
+
+    // The reader takes the whole screen, without the tab bar.
+    if (_reading != null && _viewId != null) return Scaffold(backgroundColor: s.bg, body: screen);
 
     return Scaffold(
       backgroundColor: s.bg,
