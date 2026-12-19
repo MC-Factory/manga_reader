@@ -1,8 +1,10 @@
 //! Engine of Manga Reader. Everything marked `#[uniffi::export]` can be
 //! called from Kotlin, through `native/Engine.kt` only.
 
+mod images;
 mod library;
 
+pub use images::*;
 pub use library::*;
 
 uniffi::setup_scaffolding!();

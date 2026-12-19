@@ -23,6 +23,8 @@ pub enum LibraryError {
     InvalidId { id: String },
     /// The phone could not read or write.
     Storage { reason: String },
+    /// The file is not a picture the engine can read.
+    InvalidImage { reason: String },
 }
 
 impl std::fmt::Display for LibraryError {
@@ -30,6 +32,7 @@ impl std::fmt::Display for LibraryError {
         match self {
             Self::InvalidId { id } => write!(f, "invalid id: {id:?}"),
             Self::Storage { reason } => write!(f, "storage: {reason}"),
+            Self::InvalidImage { reason } => write!(f, "invalid image: {reason}"),
         }
     }
 }

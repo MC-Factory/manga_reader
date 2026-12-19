@@ -1,5 +1,5 @@
 // SCREEN · Placeholder
-// Stand-in for screens that are not built yet (Library, Home, Create).
+// Stand-in for screens that are not built yet (Home).
 
 package com.mcfactory.mangareader.ui.screens
 

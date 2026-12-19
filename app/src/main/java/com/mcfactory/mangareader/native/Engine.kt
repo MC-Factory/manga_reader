@@ -6,6 +6,8 @@
 package com.mcfactory.mangareader.native
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import java.io.File
 import java.io.IOException
@@ -15,9 +17,11 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
+import uniffi.manga_engine.InternalException
 import uniffi.manga_engine.LibraryException
 import uniffi.manga_engine.MangaLibrary
 import uniffi.manga_engine.engineVersion
+import uniffi.manga_engine.shrinkImage
 
 object Engine {
     private val opening = Mutex()
@@ -62,25 +66,48 @@ object Engine {
 
     suspend fun putFile(id: String, bytes: ByteArray) = call { putFile(id, bytes) }
 
-    /**
-     * Copies a file the user picked. Android gives it as a stream, not as a
-     * path, so it goes through a temporary file; it is never whole in memory.
-     */
+    /** Copies a file the user picked; it is never whole in memory. */
     suspend fun copyFile(context: Context, id: String, source: Uri) = call {
-        val temp = File.createTempFile("picked", null, context.cacheDir)
-        try {
-            val input = context.contentResolver.openInputStream(source) ?: throw IOException("Cannot open $source")
-            input.use { from -> temp.outputStream().use { from.copyTo(it) } }
-            copyFile(id, temp.path)
-        } finally {
-            temp.delete()
-        }
+        withPicked(context, source) { copyFile(id, it.path) }
     }
 
     /** Null if it does not exist. */
     suspend fun file(id: String): File? = call { filePath(id)?.let(::File) }
 
     suspend fun deleteFile(id: String) = call { deleteFile(id) }
+
+    // ---- Pictures ----
+
+    /**
+     * A picture the user picked as a JPEG, right side up and with its long
+     * side at most `maxSide` pixels. Reads JPEG, PNG, WebP and GIF.
+     */
+    suspend fun shrinkImage(context: Context, source: Uri, maxSide: Int, quality: Int = 85): ByteArray =
+        withContext(Dispatchers.IO) {
+            try {
+                withPicked(context, source) { shrinkImage(it.path, maxSide.toUInt(), quality.toUByte()) }
+            } catch (e: LibraryException) {
+                throw IOException(e)
+            } catch (e: InternalException) {
+                // A decoder gave up on a damaged file.
+                throw IOException(e)
+            } catch (e: LinkageError) {
+                throw IOException(e)
+            }
+        }
+
+    /**
+     * An image file of the library, straight from disk and no larger than
+     * needed to fill `width` x `height` pixels. Null if missing or broken.
+     */
+    suspend fun image(id: String, width: Int, height: Int): Bitmap? = call {
+        filePath(id)?.let { path -> decode(width, height) { BitmapFactory.decodeFile(path, it) } }
+    }
+
+    /** The same for an image that is not saved yet. */
+    suspend fun image(bytes: ByteArray, width: Int, height: Int): Bitmap? = withContext(Dispatchers.Default) {
+        decode(width, height) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, it) }
+    }
 
     /** Bytes the whole library takes. */
     suspend fun size(): Long = call { size().toLong() }
@@ -92,6 +119,32 @@ object Engine {
         } catch (e: LibraryException) {
             throw IOException(e)
         }
+    }
+
+    /**
+     * Android gives a picked file as a stream, not as a path, so it goes
+     * through a temporary file.
+     */
+    private inline fun <T> withPicked(context: Context, source: Uri, action: (File) -> T): T {
+        val temp = File.createTempFile("picked", null, context.cacheDir)
+        try {
+            val input = context.contentResolver.openInputStream(source) ?: throw IOException("Cannot open $source")
+            input.use { from -> temp.outputStream().use { from.copyTo(it) } }
+            return action(temp)
+        } finally {
+            temp.delete()
+        }
+    }
+
+    /** Reads the size first, then skips pixels while the image still fills the space. */
+    private inline fun decode(width: Int, height: Int, read: (BitmapFactory.Options) -> Bitmap?): Bitmap? {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        val _ = read(options)
+        var sample = 1
+        while (options.outWidth / (sample * 2) >= width && options.outHeight / (sample * 2) >= height) sample *= 2
+        options.inJustDecodeBounds = false
+        options.inSampleSize = sample
+        return read(options)
     }
 
     private fun parse(json: String): JSONObject? = try {

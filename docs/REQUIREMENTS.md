@@ -23,7 +23,7 @@ Source of truth for the project's progress. Updated in the same commit that impl
 | R14 | Installable PWA (web only, no Rust) | ⛔ Replaced by R16 |
 | R16 | Android app with a Rust engine (base) | 🔵 In progress (Android Studio and GitHub checks left) |
 | R2 | Local storage on the device | 🟢 Done |
-| R3 | Create and edit manga | ⚪ Pending (plan ready, native) |
+| R3 | Create and edit manga | 🟢 Done |
 | R4 | Manga view and chapter list | ⚪ Pending (Flutter version in history) |
 | R5 | Create chapter from images or CBZ/ZIP | ⚪ Pending (Flutter version in history) |
 | R6 | Reader | ⚪ Pending (Flutter version in history) |
@@ -224,7 +224,7 @@ The table is in the planned order. Since R16 the app is a native Android app (Ko
 ---
 
 ## R3 · Create and edit manga
-**Status:** ⚪ Pending (plan ready, native) · **Commit:** —
+**Status:** 🟢 Done · **Commit:** `R3: Create and edit manga (native)`
 
 > The Flutter version is in the git history at `52d6358`. This is the native plan.
 
@@ -233,15 +233,15 @@ The table is in the planned order. Since R16 the app is a native Android app (Ko
 **Visible result:** a manga created on the phone, with a photo from the gallery as cover, appears in the Library and is still there after closing the app.
 
 **Acceptance criteria**
-- [ ] Create home: title "Create", a one-line hint and two cards: *Create manga* ("Name and cover; add chapters afterwards") and *Edit manga* ("Change name or cover")
-- [ ] Manga form: cover preview 112 × 160 with *Upload image* / *Change image* and *Remove*, and the Name row; the button says *Create manga* or *Save changes* and is disabled while the name is empty, with the reason below
-- [ ] The cover comes from Android's photo picker (no permission needed). The engine turns it right side up (EXIF orientation) and reduces it to at most 1200 px on its long side, as JPEG, so a 50 MP photo does not fill memory
-- [ ] A manga without a cover shows a flat placeholder color, always the same for that manga
-- [ ] Saving returns to Create home with "«Name» created" or "Changes saved"; back (button or Android's back gesture) returns without saving
-- [ ] Edit manga: list with small cover, name and number of chapters; empty state when there are none
-- [ ] Library as in the design: search field, filter button (All, Favorites, Reading, To read) and +, two-column grid of cover cards, newest first; "No mangas yet. Tap + to add one." when empty; + opens Create
-- [ ] Changing or removing a cover deletes the old file
-- [ ] Everything persists after closing the app; covers load off the main thread and the Library scrolls smoothly
+- [x] Create home: title "Create", a one-line hint and two cards: *Create manga* ("Name and cover; add chapters afterwards") and *Edit manga* ("Change name or cover")
+- [x] Manga form: cover preview 112 × 160 with *Upload image* / *Change image* and *Remove*, and the Name row; the button says *Create manga* or *Save changes* and is disabled while the name is empty, with the reason below
+- [x] The cover comes from Android's photo picker (no permission needed). The engine turns it right side up (EXIF orientation) and reduces it to at most 1200 px on its long side, as JPEG, so a 50 MP photo does not fill memory
+- [x] A manga without a cover shows a flat placeholder color, always the same for that manga
+- [x] Saving returns to Create home with "«Name» created" or "Changes saved"; back (button or Android's back gesture) returns without saving
+- [x] Edit manga: list with small cover, name and number of chapters; empty state when there are none
+- [x] Library as in the design: search field, filter button (All, Favorites, Reading, To read) and +, two-column grid of cover cards, newest first; "No mangas yet. Tap + to add one." when empty; + opens Create
+- [x] Changing or removing a cover deletes the old file
+- [x] Everything persists after closing the app; covers load off the main thread and the Library scrolls smoothly
 
 **Plan**
 
@@ -262,6 +262,18 @@ The table is in the planned order. Since R16 the app is a native Android app (Ko
 **Verification:** `cargo test`, `gradlew test assembleDebug`; on the phone: create two mangas (one with a camera photo taken in portrait), edit one, change and remove a cover, close the app, open it again; Library and Create in light and dark.
 
 **Packages to approve:** the Rust crate `image` (decoding and resizing pictures), with only the JPEG, PNG, WebP and GIF formats.
+
+**Notes from the implementation**
+- `org.json` is part of Android and does nothing in tests on the computer, so the Kotlin tests check the plain values that go into the JSON and come out of it. The JSON itself was checked on the phone.
+- Transparent parts of a picture become white, because JPEG has no transparency. A GIF uses its first frame.
+- Pictures in HEIC (an option of some cameras) are not among the approved formats: the form says "This image cannot be used. Try another one.".
+- If saving fails, the form stays open and says so, and the new cover file is deleted.
+- Covers are read when they are shown, at the size shown, and the latest ones stay in memory, instead of loading all of them at the start.
+- Android back inside Create goes one step back; from the first screen of any other tab it goes to the Library, and from the Library it leaves the app.
+- `LargeTitle` got a subtitle and `GroupedList` got a picture, subtitle and action per row, as they had in Flutter.
+- Turning the phone or changing the system theme no longer restarts the screen (`configChanges` in the manifest), so a picked cover is not lost halfway.
+- A card in the Library does nothing when touched until the manga view exists (R4).
+- Checked on a Galaxy SM-S948B with Android 16, with a made 50 MP portrait JPEG (EXIF orientation 6) and a PNG, because the phone had no camera photos: create, rename, change and remove a cover, close and reopen, light and dark. With 42 mangas with covers, 90% of the frames took 12 ms or less while scrolling.
 
 **Out of scope:** the manga view and chapters (R4, R5); deleting a manga (R13); user lists (R12); the component catalog screen (later, together with the remaining blocks).
 

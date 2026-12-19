@@ -46,6 +46,7 @@ app/src/main/java/com/mcfactory/mangareader/
     Pressable.kt     Touch behavior (shrink on press, semantics)
   ui/blocks/    Building blocks. One file = one independent component.
   ui/screens/   Screens. They only compose blocks.
+  data/         Plain data (Manga): JSON, order and search.
   native/
     Engine.kt        The only door to the Rust engine
   App.kt        Root: theme, preferences and navigation between screens.
@@ -54,6 +55,7 @@ app/src/main/res/    Icons, app name and the window's first color.
 app/src/test/    Unit tests of the Kotlin side (JUnit).
 native/src/     Rust crate `manga_engine`; what it exports reaches Kotlin through UniFFI.
   library.rs       The library folder: records (JSON) and files (covers, pages)
+  images.rs        Picked pictures: right side up, smaller, as JPEG
   lib.rs           Engine version
 ```
 
@@ -87,16 +89,26 @@ There are no layers (no repositories, services or use cases). There are **blocks
 
 ## Available blocks
 
-| Block            | What for                                |
-|------------------|-----------------------------------------|
-| `Surface`        | Flat panel with a thin line             |
-| `Segmented`      | Pick one option among 2–4               |
-| `FloatingTabBar` | Floating bottom icon bar                |
-| `GroupedList`    | Grouped list of titles and values       |
-| `SwatchPicker`   | Pick one color circle in a row          |
-| `ColorPicker`    | Pick a free color: square, hue bar, hex |
-| `SectionLabel`   | Small section title                     |
-| `LargeTitle`     | Large screen title                      |
+| Block              | What for                                |
+|--------------------|-----------------------------------------|
+| `Surface`          | Flat panel with a thin line             |
+| `Segmented`        | Pick one option among 2–4               |
+| `FloatingTabBar`   | Floating bottom icon bar                |
+| `GroupedList`      | Grouped list: picture, title, value     |
+| `SwatchPicker`     | Pick one color circle in a row          |
+| `ColorPicker`      | Pick a free color: square, hue bar, hex |
+| `SectionLabel`     | Small section title                     |
+| `LargeTitle`       | Large screen title with subtitle        |
+| `ActionCard`       | Card with icon that leads somewhere     |
+| `FieldRow`         | Label and text field in a panel         |
+| `CoverImage`       | Cover at a fixed size, or a flat color  |
+| `CoverCard`        | Cover with title and subtitle below     |
+| `Notice`           | Short notice in the accent color        |
+| `SearchField`      | Search field                            |
+| `ChipBar`          | Row of filters, one selected            |
+| `CircleIconButton` | Round icon-only button                  |
+| `BlockButton`      | Button with text: 3 styles              |
+| `EdgeFade`         | Fades a list under the bars             |
 
 The other blocks of the Flutter version are ported with the requirement that needs them.
 
@@ -106,4 +118,5 @@ The other blocks of the Flutter version are ported with the requirement that nee
 |---|---|---|---|
 | [UniFFI](https://github.com/mozilla/uniffi-rs) (Rust) | 0.33.0 | Generates the Kotlin side of the Rust engine | `native/`, `native/Engine.kt` |
 | [JNA](https://github.com/java-native-access/jna) | 5.19.1 | Required by the code UniFFI generates | Generated bindings only |
+| [image](https://github.com/image-rs/image) (Rust) | 0.25.10 | Reads, turns and shrinks pictures; only JPEG, PNG, WebP and GIF | `native/src/images.rs` |
 | [JUnit 4](https://github.com/junit-team/junit4) | 4.13.2 | Kotlin unit tests; not in the app | `app/src/test/` |

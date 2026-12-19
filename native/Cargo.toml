@@ -18,3 +18,5 @@ bindgen = ["uniffi/cli"]
 
 [dependencies]
 uniffi = "0.33.0"
+# Only the formats the app accepts.
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp", "gif"] }

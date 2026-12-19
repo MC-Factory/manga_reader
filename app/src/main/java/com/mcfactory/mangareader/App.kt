@@ -8,9 +8,15 @@ package com.mcfactory.mangareader
 import android.app.UiModeManager
 import android.content.Context
 import android.content.SharedPreferences
+import android.net.Uri
 import android.os.Build
 import android.text.format.Formatter
+import android.util.LruCache
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -24,29 +30,47 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import com.mcfactory.mangareader.data.Manga
+import com.mcfactory.mangareader.data.newestFirst
 import com.mcfactory.mangareader.native.Engine
 import com.mcfactory.mangareader.ui.base.AccentPreset
 import com.mcfactory.mangareader.ui.base.LocalStyle
 import com.mcfactory.mangareader.ui.base.StyleData
 import com.mcfactory.mangareader.ui.blocks.FloatingTabBar
 import com.mcfactory.mangareader.ui.blocks.TabItem
+import com.mcfactory.mangareader.ui.screens.CreateScreen
+import com.mcfactory.mangareader.ui.screens.LibraryScreen
+import com.mcfactory.mangareader.ui.screens.MangaDraft
+import com.mcfactory.mangareader.ui.screens.MangaFormScreen
+import com.mcfactory.mangareader.ui.screens.MangaListScreen
+import com.mcfactory.mangareader.ui.screens.NewCover
 import com.mcfactory.mangareader.ui.screens.PlaceholderScreen
 import com.mcfactory.mangareader.ui.screens.SettingsScreen
 import com.mcfactory.mangareader.ui.screens.ThemeMode
 import java.io.IOException
+import kotlin.random.Random
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /**
  * Preferences that change live and are kept on the phone. Anything unknown or
@@ -95,6 +119,90 @@ private suspend fun storageText(context: Context): String {
     }
 }
 
+/** Every manga on the phone, newest first. Empty if the library cannot be used. */
+private suspend fun loadMangas(context: Context): List<Manga> {
+    if (!Engine.open(context)) return emptyList()
+    return try {
+        Engine.list("manga").values.mapNotNull(Manga::fromJson).newestFirst()
+    } catch (_: IOException) {
+        emptyList()
+    }
+}
+
+/** Long side of a saved cover, in pixels. */
+private const val COVER_SIDE = 1200
+
+/** Saves a manga (a new one when `old` is null) with its cover, and gives it back. */
+private suspend fun saveManga(old: Manga?, draft: MangaDraft): Manga {
+    val now = System.currentTimeMillis()
+    val id = old?.id ?: (now.toString(36) + Random.nextInt(1 shl 30).toString(36))
+    val newCover = draft.newCover?.let { "cover-$id-${now.toString(36)}" }
+    val cover = newCover ?: old?.cover.takeUnless { draft.removeCover }
+    val manga = (old ?: Manga(id = id, title = "", created = now)).copy(title = draft.title, cover = cover, updated = now)
+    try {
+        if (newCover != null) Engine.putFile(newCover, draft.newCover.bytes)
+        Engine.put("manga", id, manga.toJson())
+    } catch (e: IOException) {
+        if (newCover != null) deleteCover(newCover)
+        throw e
+    }
+    // The record already points to the new cover; the old file can go.
+    if (old?.cover != null && old.cover != cover) deleteCover(old.cover)
+    return manga
+}
+
+/** A file that cannot be deleted only takes space; it is not a failure for the user. */
+private suspend fun deleteCover(id: String) {
+    try {
+        Engine.deleteFile(id)
+    } catch (_: IOException) {
+    }
+}
+
+/** Covers read from disk when they are shown; the latest ones stay in memory. */
+private class Covers {
+    private val recent = object : LruCache<String, ImageBitmap>((Runtime.getRuntime().maxMemory() / 6).toInt()) {
+        override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
+    }
+
+    /** Null without a cover or until it is read. */
+    @Composable
+    fun of(manga: Manga, size: DpSize): ImageBitmap? {
+        val file = manga.cover ?: return null
+        val (width, height) = with(LocalDensity.current) { size.width.roundToPx() to size.height.roundToPx() }
+        val id = "$file $width $height"
+        return key(id) {
+            produceState(recent[id]) {
+                if (value == null) value = read(file, width, height)?.also { recent.put(id, it) }
+            }.value
+        }
+    }
+
+    private suspend fun read(file: String, width: Int, height: Int) = try {
+        Engine.image(file, width, height)?.asImageBitmap()
+    } catch (_: IOException) {
+        null
+    }
+}
+
+/** Gives a function that opens Android's photo picker and waits for the choice; null if nothing was chosen. */
+@Composable
+private fun rememberPhotoPicker(): suspend () -> Uri? {
+    val waiting = remember { arrayOfNulls<CompletableDeferred<Uri?>>(1) }
+    val launcher = rememberLauncherForActivityResult(PickVisualMedia()) { waiting[0]?.complete(it) }
+    return remember(launcher) {
+        {
+            val choice = CompletableDeferred<Uri?>()
+            waiting[0] = choice
+            launcher.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+            choice.await()
+        }
+    }
+}
+
+/** Steps inside the Create tab. */
+private enum class CreateStep { Home, List, Form }
+
 private val tabs = listOf(
     TabItem(R.drawable.ic_library, "Library"),
     TabItem(R.drawable.ic_home, "Home"),
@@ -124,15 +232,87 @@ fun App() {
     var storage by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(tab) { storage = storageText(context) }
 
+    var mangas by remember { mutableStateOf<List<Manga>?>(null) }
+    LaunchedEffect(Unit) { mangas = loadMangas(context) }
+    val covers = remember { Covers() }
+    val pickPhoto = rememberPhotoPicker()
+
+    var step by rememberSaveable { mutableStateOf(CreateStep.Home) }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var notice by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun openTab(index: Int) {
+        if (index == 2 && tab != 2) {
+            step = CreateStep.Home
+            notice = null
+        }
+        tab = index
+    }
+
+    fun openStep(next: CreateStep, manga: Manga? = null) {
+        step = next
+        editing = manga?.id
+        notice = null
+    }
+
+    fun back() = when {
+        tab != 2 || step == CreateStep.Home -> openTab(0)
+        step == CreateStep.Form && editing != null -> openStep(CreateStep.List)
+        else -> openStep(CreateStep.Home)
+    }
+    BackHandler(enabled = tab != 0) { back() }
+
+    /** Not cancelled halfway if the user leaves the form. */
+    suspend fun save(old: Manga?, draft: MangaDraft) = withContext(NonCancellable) {
+        val manga = saveManga(old, draft)
+        mangas = (mangas.orEmpty().filter { it.id != manga.id } + manga).newestFirst()
+        openStep(CreateStep.Home)
+        notice = if (old == null) "«${manga.title}» created" else "Changes saved"
+    }
+
+    val density = LocalDensity.current
+    suspend fun pickCover(size: DpSize): NewCover? {
+        val photo = pickPhoto() ?: return null
+        val bytes = Engine.shrinkImage(context, photo, COVER_SIDE)
+        val (width, height) = with(density) { size.width.roundToPx() to size.height.roundToPx() }
+        val image = Engine.image(bytes, width, height) ?: throw IOException("Cannot show the cover")
+        return NewCover(bytes, image.asImageBitmap())
+    }
+
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
     val bottom = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
 
     CompositionLocalProvider(LocalStyle provides style) {
         Box(Modifier.fillMaxSize().background(style.bg)) {
             when (tab) {
-                0 -> PlaceholderScreen("Library", "Your mangas will appear here.")
+                0 -> LibraryScreen(mangas, { manga, size -> covers.of(manga, size) }, onAdd = { openTab(2) })
                 1 -> PlaceholderScreen("Home", "Continue reading and recents will appear here.")
-                2 -> PlaceholderScreen("Create", "Here you will create mangas and add chapters.")
+                2 -> when (step) {
+                    CreateStep.Home -> CreateScreen(
+                        notice = notice,
+                        onCreate = { openStep(CreateStep.Form) },
+                        onEdit = { openStep(CreateStep.List) },
+                    )
+                    CreateStep.List -> MangaListScreen(
+                        mangas = mangas.orEmpty(),
+                        cover = { manga, size -> covers.of(manga, size) },
+                        onPick = { openStep(CreateStep.Form, it) },
+                        onBack = ::back,
+                    )
+                    CreateStep.Form -> {
+                        val manga = mangas?.find { it.id == editing }
+                        // After Android closed the app, the manga is not read yet.
+                        if (editing == null || manga != null) {
+                            MangaFormScreen(
+                                manga = manga,
+                                cover = { it, size -> covers.of(it, size) },
+                                onPickCover = ::pickCover,
+                                onSave = { save(manga, it) },
+                                onBack = ::back,
+                            )
+                        }
+                    }
+                }
                 3 -> SettingsScreen(
                     themeMode = settings.themeMode,
                     onThemeMode = { settings.themeMode = it },
@@ -146,7 +326,7 @@ fun App() {
             FloatingTabBar(
                 items = tabs,
                 index = tab,
-                onChanged = { tab = it },
+                onChanged = ::openTab,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = (bottom - 4.dp).coerceIn(12.dp, 60.dp)),
