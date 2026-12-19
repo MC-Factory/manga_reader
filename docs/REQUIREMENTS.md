@@ -24,7 +24,7 @@ Source of truth for the project's progress. Updated in the same commit that impl
 | R16 | Android app with a Rust engine (base) | 🔵 In progress (Android Studio and GitHub checks left) |
 | R2 | Local storage on the device | 🟢 Done |
 | R3 | Create and edit manga | 🟢 Done |
-| R4 | Manga view and chapter list | ⚪ Pending (Flutter version in history) |
+| R4 | Manga view and chapter list | ⚪ Pending (plan ready, native) |
 | R5 | Create chapter from images or CBZ/ZIP | ⚪ Pending (Flutter version in history) |
 | R6 | Reader | ⚪ Pending (Flutter version in history) |
 | R15 | Storage usage and backup | ⚪ Pending (plan to redo for Android) |
@@ -280,47 +280,43 @@ The table is in the planned order. Since R16 the app is a native Android app (Ko
 ---
 
 ## R4 · Manga view and chapter list
-**Status:** ⚪ Pending, to be redone natively (Flutter version in history; what follows describes it) · **Commit:** `R4: Manga view and chapter list`
+**Status:** ⚪ Pending (plan ready, native) · **Commit:** —
 
-**What:** open a manga and see its chapters, as in the prototype: large cover, title, chapter count and where the reader is, *Continue Ch. N*, *+ Create chapter* and the chapter list (newest first: read ones in gray with ✓, the current one marked "Reading", a pencil on each row). Back on the left, *Edit manga* on the right. Chapters are stored on the device (R2) as their own records.
+> The Flutter version is in the git history at `59939e1`. This is the native plan.
 
-**Visible result:** tapping a manga in the Library opens its view; with no chapters yet it says so and offers *Create chapter*.
+**What:** each manga gets its own view, as in the prototype: header with cover, title and progress, *Continue*, *Create chapter* and the list of chapters. Chapters are stored through the engine, ready for R5 (creating them) and R6 (reading them).
+
+**Visible result:** tapping a manga in the Library opens its view; with no chapters it says so and invites to create the first one.
 
 **Acceptance criteria**
-- [x] The view opens from a Library card, from *Edit manga* ("See chapters and add one"), and right after creating a manga (replaces R3's return to Create home)
-- [x] Header: cover 112 × 160 (or placeholder), title, "N chapters · reading Ch. X" or "No chapters yet"
-- [x] *Continue Ch. N* is shown only when there are chapters
-- [x] Chapter rows: "Chapter N" (plus its title if it has one), "P pages"; read ones in gray with ✓; the current one shows "Reading" in the accent color; a pencil button (44 px, labelled "Edit chapter N")
-- [x] Empty state: "No chapters yet. Tap «Create chapter» to add the first one."
-- [x] Back returns to where the user came from (Library or Create); *Edit manga* opens the R3 form for this manga and comes back here after saving
-- [x] The tab bar stays visible and marks the tab the user came from
-- [x] Chapters persist: model and storage ready for R5 (no way to add one yet)
+- [ ] The view opens from a Library card, from *Edit manga* ("See chapters and add one") and right after creating a manga
+- [ ] Header: cover 112 × 160 (or placeholder), title, "N chapters · reading Ch. X" or "No chapters yet"
+- [ ] *Continue Ch. N* only when there are chapters
+- [ ] Chapter rows, newest first: "Chapter N" (plus its title), "P pages"; read ones in gray with ✓; the current one with "Reading" in the accent color; a pencil button (44 dp, labelled "Edit chapter N")
+- [ ] Empty state: "No chapters yet. Tap «Create chapter» to add the first one."
+- [ ] Back (button or Android's back gesture) returns to where the user came from (Library or Create); *Edit manga* opens the form for this manga and comes back here after saving
+- [ ] The tab bar stays visible and marks the tab the user came from
+- [ ] Library cards show "No chapters" or "Ch. N" from the stored chapters
+- [ ] *Continue*, opening a chapter, editing a chapter and *Create chapter* show "Coming in a later update." until R5, R6 and R9
 
 **Plan**
 
 | Item | Change | Files |
 |---|---|---|
-| Model | `Chapter` with id, manga id, number, optional title, page file ids, created; JSON like `Manga`. A manga keeps `current` (chapter number being read, 0 = none); a chapter is read when its number is lower than `current`. The chapter count is taken from the stored chapters, not from a field | `lib/data/chapter.dart` (new), `lib/data/manga.dart` |
-| Block (new) | The existing `GroupedList` already covers the chapter rows (title, subtitle, dimmed, trailing). Only one small block is new: `TagText`, the accent "Reading" label, so screens do not style text themselves | `lib/blocks/tag_text.dart` (new) |
-| Screen (new) | `MangaScreen`: back and edit buttons (`CircleIconButton`), header (`CoverImage`, title, caption, `BlockButton` *Continue*), *Create chapter* (`BlockButton` secondary with +), list (`GroupedList`) or empty text. Reports through callbacks: back, edit, continue, open chapter, edit chapter, create chapter | `lib/screens/manga_screen.dart` (new) |
-| App | Loads chapters at start; keeps which manga is open and the tab it came from; after creating a manga opens it; the Library opens it on tap. *Continue*, open chapter, edit chapter and create chapter show a short notice ("Coming with R5/R6/R9") until those exist | `app.dart`, `main.dart` |
-| Form | Edit form gets the link "See chapters and add one" | `manga_form_screen.dart` |
-| Catalog and docs | `TagText` in the catalog and README | `catalog_screen.dart`, `README.md` |
+| Model | `Chapter` (id, manga id, number, optional title, page file ids, created) with JSON like `Manga`; label "Chapter N · title". A manga keeps `current` and `page`; a chapter is read when its number is lower than `current`. The chapter count comes from the stored chapters | `data/Chapter.kt` (new), `data/Manga.kt` |
+| Block (new) | `TagText`: the accent "Reading" label. The rows reuse `GroupedList` (title, subtitle, dimmed, trailing) | `ui/blocks/TagText.kt` (new) |
+| Screen (new) | `MangaScreen`: back and edit buttons, header (`CoverImage`, title, caption, `BlockButton` *Continue*), *Create chapter*, list or empty text; reports through callbacks | `ui/screens/MangaScreen.kt` (new) |
+| Form | "See chapters and add one" link when editing | `MangaFormScreen.kt` |
+| App | Loads chapters at start; keeps which manga is open and the tab it came from; opens the view after creating; Library card tap; Android back; notices for what comes later | `App.kt` |
+| Docs | README (blocks), this file | `README.md`, `docs/REQUIREMENTS.md` |
 
-**Tests to add** (`test/widget_test.dart`)
-- Tap a Library card: the view shows title, "No chapters yet" and no *Continue*; back returns to the Library
-- With stored chapters (1–3, current 2): newest first, Ch. 1 gray with ✓, Ch. 2 "Reading", *Continue Ch. 2*, "3 chapters · reading Ch. 2"
-- Creating a manga opens its view; *Edit manga* from the view saves and returns to it
-- `Chapter` JSON round trip and broken records skipped
+**Tests to add** (Kotlin)
+- `Chapter` round trip and broken records skipped; `Manga` keeps `current` and `page`
+- Order newest first, read / current / unread state, header caption ("3 chapters · reading Ch. 2", "No chapters yet"), *Continue* target
 
-**Verification:** `check_rules`, `analyze`, `test`; in Chrome: open a manga from the Library and from Edit manga, edit it from the view, back to the right tab.
+**Verification:** `cargo test`, `gradlew test assembleDebug`; on the phone, with three test chapters written through the engine: order, ✓, "Reading", *Continue Ch. 2*; open from the Library and from Edit manga; back to the right tab; light and dark. Test data removed afterwards.
 
-**Notes from the implementation**
-- Checked in Chrome with a manga and three chapters written straight into IndexedDB: order, "Reading", ✓ and *Continue Ch. 2* as in the prototype.
-- The Library card subtitle uses the stored chapters: "No chapters" or "Ch. N".
-- Library cards are now buttons, so the "not dimmed" test checks that their opacity stays at 1.
-
-**Out of scope:** creating chapters (R5), the reader (R6), editing chapters (R9), deleting (R13).
+**Out of scope:** creating chapters (R5), the reader (R6), editing chapters (R9), deleting (R13). No new packages.
 
 ---
 
