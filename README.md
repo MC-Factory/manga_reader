@@ -1,33 +1,37 @@
 # Manga Reader
 
-Manga reader for iPhone, built with Flutter as a Progressive Web App (PWA): it is installed from Safari, works offline and keeps every manga on the device. The app's files are published on GitHub Pages; user data never leaves the phone.
+Manga reader for Android: a native app in Kotlin and Jetpack Compose with an engine in Rust. It works offline and keeps every manga on the phone.
 The functional and visual spec is in [`docs/DESIGN.md`](docs/DESIGN.md). The reference design is the Claude canvas "Manga Reader", saved as [`docs/VISUAL_PROTOTYPE.html`](docs/VISUAL_PROTOTYPE.html).
+
+Until R6 the app was built with Flutter; that code is in the git history (last commit: `3b44134`).
 
 ## Getting started
 
-Required: Flutter 3.50 or newer (`flutter upgrade`) and Chrome. Nothing else.
+Required:
 
-```bash
-# Run in Chrome while developing
-flutter run -d chrome
+- **Android Studio**, with SDK platform 37 and an NDK (*Settings › Languages & Frameworks › Android SDK › SDK Tools › NDK*)
+- **Rust** (`winget install Rustlang.Rustup`) with the phone's target: `rustup target add aarch64-linux-android`
+- **cargo-ndk**: `cargo install cargo-ndk`
 
+Open this folder in Android Studio (*File › Open*), choose the phone and press *Run*. Gradle compiles the Rust engine, writes its Kotlin bindings and builds the app; there are no extra steps.
+
+From a terminal, with `JAVA_HOME` set to Android Studio's `jbr` folder:
+
+```powershell
 # Check before every commit
-dart run tool/check_rules.dart
-flutter analyze
-flutter test
+cargo test --manifest-path native/Cargo.toml
+.\gradlew assembleDebug
 
-# Build the installable app (what GitHub Pages serves) into build/web
-dart run tool/build_web.dart --base-href /manga_reader/
+# Install on the connected phone
+.\gradlew installDebug
 ```
 
-## Publish and install on the iPhone
+The app is built for 64-bit ARM phones (`arm64-v8a`), Android 8.0 or newer. Every push also builds it on GitHub (`.github/workflows/android.yml`) and leaves the APK as an artifact of the run.
 
-1. Every push to `main` builds the app and publishes it on GitHub Pages (`.github/workflows/deploy.yml`) at `https://<user>.github.io/manga_reader/`.
-2. On the iPhone, open that address in **Safari** and tap **Share › Add to Home Screen**.
-3. Open it from the Home Screen: it runs full screen and works without a connection from then on.
-4. New versions arrive on their own: the next time the app opens with a connection, it downloads the new version and reloads once.
+### Phone over Wi-Fi
 
-Mangas are stored in the app's storage on the iPhone. Removing the app from the Home Screen or clearing Safari's website data erases them, so keep a backup (R15).
+1. On the phone: *Developer options › Wireless debugging › Pair device with pairing code*.
+2. `adb pair <ip>:<pairing port> <code>` (only the first time), then `adb connect <ip>:<port>` with the port shown on the Wireless debugging screen. The port changes when wireless debugging is turned off and on.
 
 ## Requirements
 
@@ -36,81 +40,64 @@ Progress is tracked in [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md): one requi
 ## Structure
 
 ```
-lib/
-  base/      Shared foundation. Only two files, and they rarely change.
-    style.dart       Colors, sizes, radii, spacing and typography (design tokens)
-    pressable.dart   Touch behavior (shrink on press, semantics)
-  blocks/    Building blocks. One file = one independent component.
-  screens/   Screens. They only compose blocks.
-  data/      Plain data models (Manga, Chapter), with JSON for storage.
-    page_order.dart  Natural name order (page2 before page10) and image names
-  web/       Door to the browser (dart:js_interop), with a fallback for tests.
-    pwa.dart       Installed from the Home Screen or in a browser tab
-    storage.dart   Preferences, records and files on the device (IndexedDB)
-    files.dart     System file picker and image shrinking
-    zip.dart       Reads the images of a CBZ/ZIP file on the device
-  app.dart   Root: theme, accent color and navigation between screens.
-  main.dart  Starts the app.
-web/         Page, manifest, icons and offline service worker (sw.js).
-tool/
-  check_rules.dart   Checks the import and package rules below automatically.
-  build_web.dart     Builds build/web and fills sw.js with the files to cache.
+app/src/main/java/com/mcfactory/mangareader/
+  ui/base/      Shared foundation. Only two files, and they rarely change.
+    Style.kt         Colors, sizes, radii, spacing and typography (design tokens)
+    Pressable.kt     Touch behavior (shrink on press, semantics)
+  ui/blocks/    Building blocks. One file = one independent component.
+  ui/screens/   Screens. They only compose blocks.
+  native/
+    Engine.kt        The only door to the Rust engine
+  App.kt        Root: theme, preferences and navigation between screens.
+  MainActivity.kt    Starts the app.
+app/src/main/res/    Icons, app name and the window's first color.
+native/         Rust crate `manga_engine`; its exported functions reach Kotlin through UniFFI.
 ```
+
+Not in git, because the build makes them: `app/src/main/jniLibs/` (compiled engine) and `app/build/generated/uniffi/` (Kotlin bindings).
 
 There are no layers (no repositories, services or use cases). There are **blocks** and **screens that compose them**.
 
 ## Project rules
 
 1. **One block = one file = one component.** If it needs its own data class (for example `GroupRow`), it lives in the same file.
-2. **A block only imports Flutter and `lib/base/`.** Never another block, a screen, `data/` or `app.dart`. That way it can be changed, replaced or deleted without breaking other blocks.
-3. **A block has no business logic.** It receives data and reports through callbacks (`onTap`, `onChanged`). It does not know what a manga is or where it is stored.
-4. **Everything visual comes from `Style`.** No block writes loose colors, radii or sizes; it takes them from `Style.of(context)`. Changing the app's style = changing `base/style.dart`.
-5. **A block works on its own.** If there is no `Style` above it, it uses the default light style. It can be tested in isolation.
-6. **Screens do not know each other.** Navigation is decided in `app.dart` and reaches each screen as callbacks.
-7. **No external packages**, except those approved below. If one becomes essential (for example, to read PDFs), it is isolated in **a single block** that wraps it, and listed below. If the package changes tomorrow, only that block changes. The browser is isolated the same way: only `lib/web/` uses `dart:js_interop`, and only `main.dart` and `app.dart` may import `lib/web/`.
-8. **Every new block is added to the catalog** (`screens/catalog_screen.dart`) so it can be reviewed without navigating the app.
-9. **Accessible by default:** touch targets of at least 44 px, `semanticLabel` on icon-only buttons, sufficient contrast (text on the accent color is chosen automatically: black or white).
+2. **A block only imports Compose and `ui/base`.** Never another block, a screen, `native` or `App.kt`. That way it can be changed, replaced or deleted without breaking other blocks.
+3. **A block has no business logic.** It receives data and reports through callbacks. It does not know what a manga is or where it is stored.
+4. **Everything visual comes from `Style`.** No block writes loose colors, radii or text styles; it takes them from `LocalStyle.current`.
+5. **A block works on its own.** If nothing provides a style above it, it uses the default light one.
+6. **Screens do not know each other.** Navigation is decided in `App.kt` and reaches each screen as callbacks.
+7. **No external packages** beyond AndroidX, Compose and the Kotlin standard library, except those approved below, each isolated in one module.
+8. **Only `native/Engine.kt` uses the Rust bindings**, and only `App.kt` uses `Engine`.
+9. **Accessible by default:** touch targets of at least 44 dp, a label on icon-only buttons, sufficient contrast (text on the accent color is chosen automatically: black or white).
 10. **Everything in English:** code, comments, app text, documents, file names and commit messages.
 11. **Project documents live inside the project:** `README.md` at the root, the rest in `docs/`.
 
 ### Changing something without breaking the project
 
-| I want to change…                  | I only touch…                |
-|------------------------------------|------------------------------|
-| A color, radius, size or font      | `lib/base/style.dart`        |
-| How a block looks or behaves       | Its file in `lib/blocks/`    |
-| Which blocks a screen uses         | Its file in `lib/screens/`   |
-| Navigation or tabs                 | `lib/app.dart`               |
-| What the browser does (storage…)   | `lib/web/`                   |
-| Page, icons, offline behavior      | `web/`, `tool/build_web.dart` |
+| I want to change…               | I only touch…              |
+|---------------------------------|----------------------------|
+| A color, radius, size or font   | `ui/base/Style.kt`         |
+| How a block looks or behaves    | Its file in `ui/blocks/`   |
+| Which blocks a screen uses      | Its file in `ui/screens/`  |
+| Navigation or tabs              | `App.kt`                   |
+| What the engine does            | `native/src/`, `Engine.kt` |
 
 ## Available blocks
 
-| Block             | What for                                   |
-|-------------------|--------------------------------------------|
-| `Surface`         | Flat panel with a thin line                |
-| `BlockButton`     | Text button: primary, secondary or plain   |
-| `CircleIconButton`| Round icon-only button                     |
-| `Segmented`       | Pick one option among 2–4                  |
-| `ChipBar`         | Horizontal filters                         |
-| `SearchField`     | Search field                               |
-| `FloatingTabBar`  | Floating bottom icon bar                   |
-| `GroupedList`     | Grouped list (settings, chapters)          |
-| `SectionLabel`    | Small section title                        |
-| `LargeTitle`      | Large screen title                         |
-| `CoverCard`       | Cover with title                           |
-| `ProgressLine`    | Progress bar (normal or reversed)          |
-| `SwatchPicker`    | Color picker                               |
-| `ColorPicker`     | Free color: square, hue bar and hex        |
-| `PageThumb`       | Numbered page thumbnail                    |
-| `Notice`          | Short notice                               |
-| `EdgeFade`        | Fade content under the bars                |
-| `Hideable`        | Show/hide floating controls                |
-| `ActionCard`      | Panel with icon, title and subtitle that leads somewhere |
-| `FieldRow`        | Label and text field in one panel          |
-| `CoverImage`      | Cover at a fixed size, or its placeholder  |
-| `TagText`         | Short accent label, such as "Reading"     |
+| Block            | What for                                |
+|------------------|-----------------------------------------|
+| `Surface`        | Flat panel with a thin line             |
+| `Segmented`      | Pick one option among 2–4               |
+| `FloatingTabBar` | Floating bottom icon bar                |
+| `GroupedList`    | Grouped list of titles and values       |
+| `SectionLabel`   | Small section title                     |
+| `LargeTitle`     | Large screen title                      |
+
+The other blocks of the Flutter version are ported with the requirement that needs them.
 
 ## Approved external packages
 
-None. `dart:js_interop` is part of the Dart SDK, not a package. A package approved in the future is listed here with its version, purpose and the module that isolates it.
+| Package | Version | What for | Isolated in |
+|---|---|---|---|
+| [UniFFI](https://github.com/mozilla/uniffi-rs) (Rust) | 0.33.0 | Generates the Kotlin side of the Rust engine | `native/`, `native/Engine.kt` |
+| [JNA](https://github.com/java-native-access/jna) | 5.19.1 | Required by the code UniFFI generates | Generated bindings only |

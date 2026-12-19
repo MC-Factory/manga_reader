@@ -4,7 +4,7 @@ Dec 8, 2026 · @Anonimo
 
 ## Summary
 
-Manga Reader is an iPhone app, installed from Safari as a web app (PWA), to organize and read your own manga offline: the user creates mangas, adds chapters to them from images or CBZ/ZIP files, and reads them full screen. The reference design is an interactive prototype in the canvas [Manga Reader](https://claude.ai/artifact/BtypCWkrgixHBQktUQXCLf), with a flat, minimalist style, light and dark themes, and a configurable accent color.
+Manga Reader is a native Android app to organize and read your own manga offline: the user creates mangas, adds chapters to them from images or CBZ/ZIP files, and reads them full screen. The reference design is an interactive prototype in the canvas [Manga Reader](https://claude.ai/artifact/BtypCWkrgixHBQktUQXCLf), with a flat, minimalist style, light and dark themes, and a configurable accent color.
 
 The prototype covers four tabs (Library, Home, Create and Settings), the view of each manga, creating and editing mangas and chapters, and a reader with three modes. It is shown in six screen sizes, from iPhone 13 to Galaxy A55.
 
@@ -94,7 +94,7 @@ The style is flat and minimalist: solid color surfaces with a thin line, no tran
 - **Accent color:** Blue (#007AFF / #0A84FF), Pink, Green, Orange, Purple, Monochrome or a custom one. Each system color has a light and a dark variant.
 - **Text on the accent color:** white or black depending on contrast, calculated automatically. On orange (both themes) and on light colors it is black.
 - **Shapes:** panels with 24–26 px corners, pill-shaped buttons and tabs, round icon buttons of 44–48 px.
-- **Typography:** system font (SF Pro on iPhone). Large title of 34 px in bold, body of 16 px, section labels of 13 px in gray.
+- **Typography:** system font. Large title of 34 px in bold, body of 16 px, section labels of 13 px in gray.
 - **Touch:** touch targets of at least 44 px; buttons shrink slightly when pressed.
 - **Accessibility:** with "Reduce Transparency" surfaces are solid, with "Reduce Motion" animations are removed, and with "Increase Contrast" bars show a visible border.
 
@@ -115,12 +115,12 @@ On a real phone, the `auto` mode fills the whole screen and uses the system's sa
 
 ## Prototype versus real app
 
-The canvas is a navigable prototype, not an installable app: everything created or edited is lost on reload. The real app is built in Flutter as an installable web app, requirement by requirement.
+The canvas is a navigable prototype, not an installable app: everything created or edited is lost on reload. The real app is built natively for Android, requirement by requirement.
 
 | Feature | In the prototype | In the real app |
 | --- | --- | --- |
-| Save mangas, chapters and preferences | In memory only | On the iPhone, in the browser's storage (IndexedDB and OPFS) |
+| Save mangas, chapters and preferences | In memory only | On the phone, in the app's private storage |
 | Import PDF | Counts the pages; they appear blank and numbered | Postponed (R7) |
 | Images to PDF | Saves the images as a chapter; does not generate the file | Replaced by exporting a chapter or manga as CBZ (R8) |
 | Sample mangas | Four made-up ones with sample panels | User data |
-| Choose folder on iPhone | Not available in Safari | Not available either; a CBZ/ZIP file is used instead |
+| Choose folder | Not available | Undecided; a CBZ/ZIP file is used meanwhile |

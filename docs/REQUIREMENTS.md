@@ -7,12 +7,12 @@ Source of truth for the project's progress. Updated in the same commit that impl
 1. **Plan:** the requirement is written here (what, criteria, files, verification).
 2. **Approval:** nothing is implemented without the "ok".
 3. **Implementation:** only what belongs to that requirement.
-4. **Verification:** `dart run tool/check_rules.dart`, `flutter analyze`, `flutter test` and a check in the app.
+4. **Verification:** `cargo test` in `native/`, `gradlew assembleDebug` and a check on the phone.
 5. **Commit:** one per requirement, with its number in the message (`R1: isolated Rust bridge`). Checkboxes and status are updated.
 
-**Statuses:** ⚪ Pending · 🟡 Plan approved · 🔵 In progress · 🟢 Done
+**Statuses:** ⚪ Pending · 🟡 Plan approved · 🔵 In progress · 🟢 Done · ⛔ Replaced
 
-**Permanent rule:** no layers. Each requirement adds blocks, screens or an isolated module; blocks only depend on `lib/base/`.
+**Permanent rule:** no layers. Each requirement adds blocks, screens or an isolated module; blocks only depend on `ui/base/`.
 
 ## Summary
 
@@ -20,13 +20,14 @@ Source of truth for the project's progress. Updated in the same commit that impl
 |---|---|---|
 | R0 | Base: style, blocks, Library, Settings | 🟢 Done |
 | R1 | Isolated Rust bridge | 🟢 Done · replaced by R14 |
-| R14 | Installable PWA (web only, no Rust) | 🔵 In progress (iPhone check left) |
-| R2 | Local storage on the device | 🟢 Done |
-| R3 | Create and edit manga | 🟢 Done |
-| R4 | Manga view and chapter list | 🟢 Done |
-| R5 | Create chapter from images or CBZ/ZIP | 🟢 Done |
-| R6 | Reader | 🟢 Done |
-| R15 | Storage usage and backup | ⚪ Pending |
+| R14 | Installable PWA (web only, no Rust) | ⛔ Replaced by R16 |
+| R16 | Android app with a Rust engine (base) | 🔵 In progress (Android Studio and GitHub checks left) |
+| R2 | Local storage on the device | ⚪ Pending (Flutter version in history) |
+| R3 | Create and edit manga | ⚪ Pending (Flutter version in history) |
+| R4 | Manga view and chapter list | ⚪ Pending (Flutter version in history) |
+| R5 | Create chapter from images or CBZ/ZIP | ⚪ Pending (Flutter version in history) |
+| R6 | Reader | ⚪ Pending (Flutter version in history) |
+| R15 | Storage usage and backup | ⚪ Pending (plan ready) |
 | R10 | Home: continue reading and recents | ⚪ Pending |
 | R9 | Edit chapter | ⚪ Pending |
 | R13 | Delete mangas and chapters | ⚪ Pending |
@@ -35,7 +36,7 @@ Source of truth for the project's progress. Updated in the same commit that impl
 | R7 | Import PDF | ⏸ Postponed (needs pdf.js) |
 | R11 | Align existing UI with the design | 🟢 Done |
 
-The table is in the planned order. Since R14 the app is a Progressive Web App for iPhone: it is installed from Safari ("Add to Home Screen"), works offline, and keeps every manga on the device. The app's files are published once on a static host; user data never leaves the phone.
+The table is in the planned order. Since R16 the app is a native Android app (Kotlin, Compose and Rust). R0 to R15 were written for the Flutter version: what they do for the user still holds, but their plans, files and tests refer to that version and are rewritten before each one is redone.
 
 ---
 
@@ -76,7 +77,7 @@ The table is in the planned order. Since R14 the app is a Progressive Web App fo
 ---
 
 ## R14 · Installable PWA
-**Status:** 🔵 In progress, only the check on the iPhone is left · **Commit:** `R14: Installable PWA`
+**Status:** ⛔ Replaced by R16 · **Commit:** `R14: Installable PWA`
 
 **What:** turn the app into a Progressive Web App that the user installs on the iPhone from Safari and that works offline. Build for web only and remove Rust: it only returned its version, and storage on the web has to use the browser's own APIs anyway. Access to the browser is enclosed in one module, `lib/web/`, the same way `lib/native/` was.
 
@@ -124,8 +125,35 @@ The table is in the planned order. Since R14 the app is a Progressive Web App fo
 
 ---
 
+## R16 · Android app with a Rust engine (base)
+**Status:** 🔵 In progress, only opening it in Android Studio and the first GitHub build are left · **Commit:** `R16: Android app with a Rust engine (base)`
+
+**What:** replace the Flutter web app with a native Android app in Kotlin and Jetpack Compose, with an engine in Rust. Only the base: project, design tokens, floating tab bar, Settings and one engine function that returns its version.
+
+**Acceptance criteria**
+- [x] Flutter is gone
+- [ ] The project opens and builds in Android Studio
+- [x] `gradlew assembleDebug` compiles Rust, writes the Kotlin bindings and builds the app in one step
+- [x] `ui/base` has the same colors, accents, radii, spacing and typography as the Flutter version
+- [x] Floating tab bar with Library, Home, Create and Settings: icons only, the active one filled with the accent color
+- [x] Settings › Appearance changes between System, Light and Dark live, and the choice is kept after closing the app
+- [x] Settings › Information shows "Engine: Rust x.y.z" and the app version
+- [x] Looks right on the phone in light and dark
+- [x] No external packages except UniFFI and JNA; only `native/Engine.kt` uses the bindings
+- [ ] GitHub builds the app on every push and keeps the APK
+
+**Notes from the implementation**
+- Library, Home and Create are placeholders. R2 to R6 are redone natively, each with its own plan.
+- The accent color is blue for now: the presets and the free color are in `Style.kt`, but the picker in Settings and the component catalog are not ported yet.
+- Preferences use Android's `SharedPreferences`.
+- `compileSdk` is 37 because current AndroidX libraries require it; `targetSdk` stays at 36. The newest Compose (1.13) asks for SDK 37.1, so the previous stable release is used.
+- Checked on a Galaxy SM-S948B with Android 16: Library and Settings in light and dark, and the theme kept after closing the app.
+- The app is built only for `arm64-v8a`, so it does not install on an x86 emulator.
+
+---
+
 ## R2 · Local storage on the device
-**Status:** 🟢 Done · **Commit:** `R2: Local storage on the device`
+**Status:** ⚪ Pending, to be redone natively (Flutter version in history; what follows describes it) · **Commit:** `R2: Local storage on the device`
 
 **What:** the app stores mangas, chapters and preferences on the device, in the browser's IndexedDB. Page images are kept there too, as Blobs: one place for everything makes backup (R15) and deleting (R13) simple, and it works on every iOS version that installs the app. It asks for persistent storage (`navigator.storage.persist()`) so iOS does not evict it when space is low. Enclosed in `lib/web/`.
 
@@ -166,7 +194,7 @@ The table is in the planned order. Since R14 the app is a Progressive Web App fo
 ---
 
 ## R3 · Create and edit manga
-**Status:** 🟢 Done · **Commit:** `R3: Create and edit manga`
+**Status:** ⚪ Pending, to be redone natively (Flutter version in history; what follows describes it) · **Commit:** `R3: Create and edit manga`
 
 **What:** Create tab with two options, as in the prototype: *Create manga* (name and cover) and *Edit manga* (pick one from a list, change its name or cover). Mangas are saved on the device (R2) and the Library shows them instead of the sample mangas.
 
@@ -215,7 +243,7 @@ The table is in the planned order. Since R14 the app is a Progressive Web App fo
 ---
 
 ## R4 · Manga view and chapter list
-**Status:** 🟢 Done · **Commit:** `R4: Manga view and chapter list`
+**Status:** ⚪ Pending, to be redone natively (Flutter version in history; what follows describes it) · **Commit:** `R4: Manga view and chapter list`
 
 **What:** open a manga and see its chapters, as in the prototype: large cover, title, chapter count and where the reader is, *Continue Ch. N*, *+ Create chapter* and the chapter list (newest first: read ones in gray with ✓, the current one marked "Reading", a pencil on each row). Back on the left, *Edit manga* on the right. Chapters are stored on the device (R2) as their own records.
 
@@ -260,7 +288,7 @@ The table is in the planned order. Since R14 the app is a Progressive Web App fo
 ---
 
 ## R5 · Create chapter from images or CBZ/ZIP
-**Status:** 🟢 Done · **Commit:** `R5: Create chapter from images or CBZ/ZIP`
+**Status:** ⚪ Pending, to be redone natively (Flutter version in history; what follows describes it) · **Commit:** `R5: Create chapter from images or CBZ/ZIP`
 
 **What:** from a manga's view, *Create chapter* opens the New chapter screen, as in the prototype: choose the source, set number and title, put the pages in order and save. The chapter's pages are stored on the device. iOS Safari cannot pick folders and PDF is postponed (R7), so the sources are *Images* and *CBZ/ZIP file*.
 
@@ -309,7 +337,7 @@ The table is in the planned order. Since R14 the app is a Progressive Web App fo
 ---
 
 ## R6 · Reader
-**Status:** 🟢 Done · **Commit:** `R6: Reader`
+**Status:** ⚪ Pending, to be redone natively (Flutter version in history; what follows describes it) · **Commit:** `R6: Reader`
 
 **What:** full-screen page, one tap shows or hides controls, Manga, Western and Scroll modes, gestures to change page and chapter, hidden scroll bar. The app remembers where the user is in each manga.
 
@@ -389,13 +417,45 @@ The table is in the planned order. Since R14 the app is a Progressive Web App fo
 ---
 
 ## R15 · Storage usage and backup
-**Status:** ⚪ Pending · **Commit:** —
+**Status:** ⚪ Pending (plan ready) · **Commit:** —
 
-**What:** Settings › Storage shows the space the app uses and what is left (`navigator.storage.estimate()`), and whether storage is persistent. *Export backup* saves everything (mangas, chapters, progress, lists, preferences) to one file that goes to Files or iCloud Drive; *Import backup* restores it.
+**What:** Settings › Storage shows the space the app uses and what is left (`navigator.storage.estimate()`), and whether storage is persistent. *Export backup* saves everything (mangas, chapters, pages, progress, preferences) to one file that goes to Files or iCloud Drive; *Import backup* restores it.
 
 **Why:** the data lives only in the app; deleting it from the Home Screen or clearing Safari's website data erases it.
 
-**Depends on:** R2.
+**Visible result:** in Settings the user sees "2.4 GB used · 180 GB free", exports a backup to Files, and after deleting the app and installing it again imports that file and gets everything back.
+
+**Acceptance criteria**
+- [ ] Settings has a *Storage* section: used space and free space with a bar, how many mangas, chapters and pages, "Only on this device" or "May be cleared", and "Last backup: never / today / N days ago"
+- [ ] *Export backup* makes one file, `manga-reader-backup-YYYY-MM-DD.zip`, with everything in the app; on the iPhone it opens the share sheet (*Save to Files*); where sharing files is not possible it downloads the file
+- [ ] The backup is a normal ZIP: `backup.json` (format version, preferences, manga and chapter records) and `files/…` (covers and pages, stored as they are, not compressed again)
+- [ ] A big library works: pages are never all loaded at once (the file is built from the stored pieces, one page read at a time), and backups over 4 GB use ZIP64
+- [ ] *Import backup* asks for the file (any type, because iOS does not know `.zip` in some places), checks that it is a backup, says what it contains ("12 mangas, 340 chapters") and asks to confirm
+- [ ] Import adds what is missing and replaces what has the same id; nothing that is not in the backup is deleted. Preferences come from the backup
+- [ ] Import also reads the file piece by piece, so a backup bigger than the memory works
+- [ ] While exporting or importing a line shows the progress ("Exporting… 120 of 900 files") and the buttons are disabled; errors show a short notice ("That file is not a Manga Reader backup.")
+
+**Plan**
+
+| Item | Change | Files |
+|---|---|---|
+| Storage | `usage()` returns used and available bytes (`navigator.storage.estimate()`; unknown → null). `fileIds()` lists the stored files. In memory for tests | `lib/web/storage*.dart` |
+| ZIP writer | Our own writer (no package): stored entries, CRC-32, ZIP64 when an offset or size passes 4 GB. It works on pieces (header bytes + a stored file), so the browser can join Blobs without copying them into memory | `lib/web/zip.dart` (writer next to the reader, also used later by R8) |
+| Backup | `exportBackup(storage, kinds, prefs, onProgress)` and `readBackup(file)` / `importBackup(…)`. In the browser the result is a `Blob` built from the pieces, shared with `navigator.share({files})` or downloaded; import reads the picked `File` with `slice()` (central directory first, then one entry at a time). On the VM the same code works on bytes, for tests | `lib/web/backup.dart`, `backup_browser.dart`, `backup_vm.dart` (new); `files*.dart` gets `pickFile()` that returns a handle instead of the bytes |
+| Screen | Settings gets the *Storage* section: `GroupedList` rows, `ProgressLine` for the space, two `BlockButton`s, `Notice` for progress and results. Confirmation before import as an inline panel (`Surface` with *Import* and *Cancel*), not a system dialog | `settings_screen.dart` |
+| App | Reads usage when Settings opens; counts mangas, chapters and pages; runs export and import; after import reloads mangas, chapters, covers and preferences; keeps the last backup date in the preferences | `app.dart` |
+| Docs | README (structure), this file, DESIGN (Settings › Storage) | `README.md`, `docs/REQUIREMENTS.md`, `docs/DESIGN.md` |
+
+**Tests to add**
+- ZIP writer: what it writes, our reader reads back (names, bytes, CRC); ZIP64 fields when the limit is lowered for the test
+- Backup round trip with `MemoryStorage`: export, import into an empty storage, same records, files and preferences
+- Import merges: an existing manga not in the backup stays; one with the same id is replaced
+- A file that is not a backup gives the notice and changes nothing
+- Settings shows the counts, "Last backup: never", and after export "today"
+
+**Verification:** `check_rules`, `analyze`, `test`; in Chrome: export (download), clear the site data, import, everything back including progress; on the iPhone: export to Files through the share sheet, delete and reinstall the app, import.
+
+**Out of scope:** automatic or scheduled backups (a PWA cannot run in the background), iCloud sync between devices, exporting one manga as CBZ (R8), deleting (R13).
 
 ---
 
