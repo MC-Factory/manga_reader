@@ -65,15 +65,15 @@ Two options, each in its own card:
 
 ## Reader
 
-The page takes up 100% of the screen and the controls float on top, as in a video player: a tap anywhere shows or hides them with a smooth slide. They are visible when a chapter opens.
+The page takes up 100% of the screen and the controls float on top, as in a video player: a tap in the middle (anywhere in Scroll) shows or hides them with a smooth slide. They are visible when a chapter opens.
 
 - **Top bar:** back to the chapter list, manga name and "Chapter N".
 - **Bottom bar:** page arrows, "Page X of Y" counter, progress bar in the accent color and the mode selector. Its height does not change when switching modes.
 
 | Mode | How to advance | Progress |
 | --- | --- | --- |
-| Manga (default) | Swipe right; the left arrow goes to the next page | Fills from right to left |
-| Western | Swipe left; the right arrow goes to the next page | Fills from left to right |
+| Manga (default) | Swipe right; the left arrow or a tap on the left third goes to the next page | Fills from right to left |
+| Western | Swipe left; the right arrow or a tap on the right third goes to the next page | Fills from left to right |
 | Scroll | Pages one below another; scroll down | Follows the visible page; no arrows |
 
 - **Changing chapter:** in Manga and Western, the last page moves on to the next chapter and the counter announces it. In Scroll, swiping up again while at the end moves to the next one, and swiping down while at the start returns to the previous one. It only changes if the user was already at the edge before the gesture.

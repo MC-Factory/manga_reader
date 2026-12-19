@@ -13,6 +13,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,10 +41,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -54,6 +58,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -88,6 +93,18 @@ enum class ReaderMode(val label: String, internal val leftArrow: Int?) {
     /** Pages and progress go from right to left. */
     internal val reversed get() = this == Manga
     internal val paged get() = this != Scroll
+
+    /**
+     * What a tap at `x` does on a screen of this width: the sides turn the page
+     * like the arrow on that side (1 forward, -1 back). Null shows or hides the
+     * controls: the middle third, or anywhere without arrows.
+     */
+    internal fun tapTurn(x: Float, width: Int): Int? = when {
+        leftArrow == null -> null
+        x < width / 3f -> leftArrow
+        x >= width * 2 / 3f -> -leftArrow
+        else -> null
+    }
 }
 
 /** Where the reader is: the chapter by its position in the list, and its page. Both start at 0. */
@@ -174,12 +191,22 @@ fun ReaderScreen(
 
     val pager = remember(place.chapter, mode) { PagerState(place.page) { pages.size } }
     val scope = rememberCoroutineScope()
+    // Page turns still sliding. Meanwhile the pager does not listen to the
+    // finger, or it would stop the slide and keep the next quick tap.
+    var turning by remember(pager) { mutableIntStateOf(0) }
 
     fun turn(delta: Int) {
         // From the page the pager is going to, so quick taps add up.
         val next = list.turnPage(Place(place.chapter, pager.targetPage), delta)
         if (next?.chapter == place.chapter) {
-            scope.launch { pager.animateScrollToPage(next.page, animationSpec = tween(250)) }
+            scope.launch {
+                turning++
+                try {
+                    pager.animateScrollToPage(next.page, animationSpec = tween(250))
+                } finally {
+                    turning--
+                }
+            }
         } else {
             openChapter(next, delta)
         }
@@ -189,6 +216,10 @@ fun ReaderScreen(
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val width = constraints.maxWidth
         val height = constraints.maxHeight
+        val onTap by rememberUpdatedState { x: Float ->
+            val delta = mode.tapTurn(x, width)
+            if (delta == null) controls = !controls else turn(delta)
+        }
         if (pages.isEmpty()) {
             PageNote("This chapter has no pages.")
         } else {
@@ -197,13 +228,15 @@ fun ReaderScreen(
                     .fillMaxSize()
                     .clickable(null, indication = null, onClickLabel = if (controls) "Hide the controls" else "Show the controls") {
                         controls = !controls
-                    },
+                    }
+                    // Takes every touch, as it knows where it was; the one above is for TalkBack and keyboards.
+                    .pointerInput(Unit) { detectStillTaps { onTap(it) } },
             ) {
                 key(place.chapter, mode) {
                     val shown = place.chapter
                     val onPull = { delta: Int -> openChapter(list.changeChapter(place, delta), delta) }
                     if (mode.paged) {
-                        PagedPages(pages, pager, mode.reversed, width, height, loadPage, { reached(shown, it) }, onPull)
+                        PagedPages(pages, pager, mode.reversed, turning == 0, width, height, loadPage, { reached(shown, it) }, onPull)
                     } else {
                         ScrollPages(pages, place.page, width, height, loadPage, loadRatios, { reached(shown, it) }, onPull)
                     }
@@ -252,6 +285,25 @@ fun ReaderScreen(
     }
 }
 
+/**
+ * Calls `onTap` with the x of a tap of one finger that stays in its place.
+ * `detectTapGestures` would also take a drag that nobody else uses, such as
+ * one up or down on a page, and turn the page with it.
+ */
+private suspend fun PointerInputScope.detectStillTaps(onTap: (Float) -> Unit) = awaitEachGesture {
+    val down = awaitFirstDown()
+    down.consume()
+    while (true) {
+        val touch = awaitPointerEvent().changes.singleOrNull() ?: return@awaitEachGesture
+        val moved = (touch.position - down.position).getDistance() > viewConfiguration.touchSlop
+        if (touch.isConsumed || moved) return@awaitEachGesture
+        if (!touch.pressed) {
+            touch.consume()
+            return@awaitEachGesture onTap(down.position.x)
+        }
+    }
+}
+
 /** A touch between the buttons of a bar stays in the bar. */
 private fun Modifier.bar() = widthIn(max = 520.dp).fillMaxWidth().pointerInput(Unit) { detectTapGestures {} }
 
@@ -268,6 +320,7 @@ private fun PagedPages(
     pages: List<String>,
     pager: PagerState,
     reversed: Boolean,
+    swipes: Boolean,
     width: Int,
     height: Int,
     loadPage: suspend (String, Int, Int) -> ImageBitmap?,
@@ -281,6 +334,7 @@ private fun PagedPages(
         state = pager,
         modifier = Modifier.fillMaxSize().nestedScroll(edges),
         beyondViewportPageCount = 1,
+        userScrollEnabled = swipes,
         reverseLayout = reversed,
         key = { pages[it] },
     ) { i -> PageImage(pages[i], i, width, height, loadPage, Modifier.fillMaxSize()) }

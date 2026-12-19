@@ -33,6 +33,18 @@ class ReaderTest {
     }
 
     @Test
+    fun aTapOnASideTurnsThePageLikeItsArrow() {
+        fun turns(mode: ReaderMode) = listOf(0f, 299f, 300f, 599f, 600f, 899f).map { mode.tapTurn(it, 900) }
+        assertEquals(listOf(1, 1, null, null, -1, -1), turns(ReaderMode.Manga))
+        assertEquals(listOf(-1, -1, null, null, 1, 1), turns(ReaderMode.Western))
+    }
+
+    @Test
+    fun aTapInScrollNeverTurnsThePage() {
+        assertEquals(listOf(null, null, null), listOf(0f, 450f, 899f).map { ReaderMode.Scroll.tapTurn(it, 900) })
+    }
+
+    @Test
     fun pagesTurnInsideAChapter() {
         assertEquals(Place(0, 1), list.turnPage(Place(0, 0), 1))
         assertEquals(Place(0, 0), list.turnPage(Place(0, 1), -1))

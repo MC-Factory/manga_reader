@@ -390,18 +390,19 @@ The table is in the planned order. Since R16 the app is a native Android app (Ko
 
 > The Flutter version is in the git history at `3b44134`. This is the native plan.
 
-**What:** full-screen page, one tap shows or hides the controls, Manga, Western and Scroll modes, gestures to change page and chapter, no scroll bars. The app remembers where the user is in each manga.
+**What:** full-screen page, one tap in the middle shows or hides the controls and one on a side turns the page, Manga, Western and Scroll modes, gestures to change page and chapter, no scroll bars. The app remembers where the user is in each manga.
 
 **Visible result:** tapping a chapter or *Continue Ch. N* opens it full screen; the user reads page by page or scrolling, moves on to the next chapter, and when coming back the manga reopens on the same page.
 
 **Acceptance criteria**
 - [x] Opens from a chapter row (page 1, or the saved page if it is the current chapter) and from *Continue Ch. N* (the saved page)
 - [x] The page fills the screen (fit inside, black background in both themes); the tab bar is hidden; Android's status and navigation bars hide while reading and come back with a swipe from the edge; the screen does not turn off while reading
-- [x] One tap anywhere shows or hides the controls with a slide; they are visible when a chapter opens
+- [x] One tap in the middle (anywhere in Scroll) shows or hides the controls with a slide; they are visible when a chapter opens
 - [x] Top bar: back (to the manga's view), manga title and "Chapter N"; Android's back gesture does the same
 - [x] Bottom bar: arrows, "Page X of Y", progress bar in the accent color and the mode selector (Manga, Western, Scroll); same height in the three modes
 - [x] Manga (default): swipe right or the left arrow goes to the next page; progress fills from right to left
 - [x] Western: swipe left or the right arrow goes to the next page; progress fills from left to right
+- [x] One tap on a side changes page in Manga and Western, like the arrow on that side: in Manga the left third goes to the next page and the right third to the previous one; in Western the other way round. It does not show or hide the controls
 - [x] Scroll: pages one below another, scroll down; the counter follows the page in the middle of the screen; no arrows
 - [x] Changing chapter: past the last page opens the next chapter and the counter says "Chapter N+1" for a moment; back from page 1 opens the previous one at its last page; in Scroll, pulling again at the edge does it, only if the user was already at the edge when the drag began; at the ends: "Last chapter" / "First chapter"
 - [x] The chosen mode is kept for all mangas
@@ -432,6 +433,8 @@ The table is in the planned order. Since R16 the app is a native Android app (Ko
 - The place is saved 600 ms after the last page turn, when leaving the reader and when the app goes to the background.
 - New tests: 9 for the reader's rules and 1 for the mode preference. That the page is kept when switching mode was checked on the phone, since the unit tests do not draw screens.
 - Checked on a Galaxy SM-S948B with Android 16: the three modes with a real 40-page chapter, and changing chapter (arrows, swipes and pulls) with a separate test manga, removed afterwards. Scrolling through the 40 pages took the app from 290 to 376 MB (debug build).
+
+- Tapping the sides was added after the first version, in its own commit (`R6: Turn pages by tapping the sides`). It follows the same path as the arrows, so it also changes chapter; only then do hidden controls come back, to show "Chapter N", "Last chapter" or "First chapter", as with swipes. While a page slides after a tap or an arrow (250 ms) the pager ignores swipes, so quick taps add up. Two more tests cover the zones.
 
 **Out of scope:** pinch to zoom (can be a later requirement), Home's continue reading (R10), editing chapters (R9). No new packages.
 
