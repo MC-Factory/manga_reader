@@ -22,7 +22,7 @@ Source of truth for the project's progress. Updated in the same commit that impl
 | R1 | Isolated Rust bridge | 🟢 Done · replaced by R14 |
 | R14 | Installable PWA (web only, no Rust) | ⛔ Replaced by R16 |
 | R16 | Android app with a Rust engine (base) | 🔵 In progress (Android Studio and GitHub checks left) |
-| R2 | Local storage on the device | ⚪ Pending (Flutter version in history) |
+| R2 | Local storage on the device | ⚪ Pending (plan ready, native) |
 | R3 | Create and edit manga | ⚪ Pending (Flutter version in history) |
 | R4 | Manga view and chapter list | ⚪ Pending (Flutter version in history) |
 | R5 | Create chapter from images or CBZ/ZIP | ⚪ Pending (Flutter version in history) |
@@ -153,24 +153,46 @@ The table is in the planned order. Since R16 the app is a native Android app (Ko
 ---
 
 ## R2 · Local storage on the device
-**Status:** ⚪ Pending, to be redone natively (Flutter version in history; what follows describes it) · **Commit:** `R2: Local storage on the device`
+**Status:** ⚪ Pending (plan ready, native) · **Commit:** —
 
-**What:** the app stores mangas, chapters and preferences on the device, in the browser's IndexedDB. Page images are kept there too, as Blobs: one place for everything makes backup (R15) and deleting (R13) simple, and it works on every iOS version that installs the app. It asks for persistent storage (`navigator.storage.persist()`) so iOS does not evict it when space is low. Enclosed in `lib/web/`.
+> The Flutter version (IndexedDB in the browser) is in the git history at `e432921`. This is the native plan.
 
-**Visible result:** the theme and accent color (including a custom one) are kept after reloading or reopening the app.
+**What:** the app keeps its data on the phone, in its private folder, through the Rust engine: mangas and chapters as small JSON records, and covers and pages as image files. One folder for everything makes backup (R15) and deleting (R13) simple. Preferences (theme and accent color) stay in Android's `SharedPreferences`. Also ports the accent color picker that R16 left out.
+
+**Visible result:** the theme and the accent color, including a free color, are kept after closing the app. Settings › Information › Storage shows "Only on this device" and how much the library takes.
 
 **Acceptance criteria**
-- [x] Theme (System/Light/Dark) and accent color survive F5 in Chrome and closing and reopening the app on the iPhone (checked in Chrome; iPhone pending)
-- [x] A custom accent color comes back with the same hex
-- [x] If storage cannot be opened (private browsing, blocked), the app still starts with the defaults and does not crash
-- [x] The app asks for persistent storage once at start; Settings › Information › Storage shows "Only on this device", or "May be cleared" when the system did not grant it
-- [x] `lib/web/` exposes a small storage API (preferences, records, files) that R3–R5 use without touching IndexedDB
-- [x] Tests cover saving and restoring preferences with an in-memory store
+- [ ] The engine opens a library folder inside the app's private storage (`filesDir/library`) and creates it if it is missing
+- [ ] Records by kind (`manga`, `chapter`): put, get, list, delete. Each one is a JSON file written safely (write to a temporary file, then rename), so closing the app in the middle never leaves a broken record
+- [ ] Files (covers, pages): save from bytes, copy from a picked file without loading it into memory, delete, and give back their path so images load straight from disk
+- [ ] A broken or unreadable record is skipped, not a crash
+- [ ] Engine calls run off the main thread, so the screen never freezes
+- [ ] Settings › Accent color: the five system colors, Monochrome and a free color (saturation/brightness square, hue bar and hex), as in the Flutter version; the choice is kept after closing the app and a free color comes back with the same hex
+- [ ] Settings › Information › Storage: "Only on this device" and the size of the library ("0 B" when empty)
+- [ ] If the library cannot be opened, the app still starts and Settings says "Storage not available"
 
 **Plan**
 
 | Item | Change | Files |
 |---|---|---|
+| Engine | `Library` object exported with UniFFI: `open(path)`, `put/get/list/delete` of records (JSON text, the engine does not read it), `put_file(id, bytes)`, `copy_file(id, source_path)`, `file_path(id)`, `delete_file(id)`, `size()`. Folder layout `records/<kind>/<id>.json` and `files/<id>`; ids are checked so they cannot leave the folder. Errors come back as one `LibraryError` type. Only the Rust standard library, no new crates | `native/src/library.rs` (new), `native/src/lib.rs` |
+| Kotlin door | `Engine.kt` opens the library and wraps every call in a coroutine on `Dispatchers.IO`; only `App.kt` and `MainActivity.kt` use it | `native/Engine.kt` |
+| Preferences | `AppSettings` keeps theme, accent id and free color hex in `SharedPreferences`; unknown values fall back to the defaults | `App.kt` |
+| Blocks (ported) | `SwatchPicker` (row of color circles, the last one opens the free color) and `ColorPicker` (square, hue bar, hex field), each on its own, only Compose + `ui/base` | `ui/blocks/SwatchPicker.kt`, `ColorPicker.kt` (new) |
+| Settings | Accent color section; Storage row with the library size | `SettingsScreen.kt` |
+| Docs | README (structure, engine), this file | `README.md`, `docs/REQUIREMENTS.md` |
+
+**Tests to add**
+- Rust (`cargo test`, also in CI): record round trip, list by kind, delete, broken file skipped, safe write leaves no temporary file, file copy and size, ids like `../x` refused
+- Kotlin unit tests (JUnit, the standard Android test library): preferences round trip, broken values give the defaults, free color hex round trip
+
+**Verification:** `cargo test`, `gradlew test assembleDebug`; on the phone: pick an accent color and a free color, close the app from recent apps, open it again: same theme and color; Settings shows the storage row.
+
+**Packages to approve:** JUnit 4 for the Kotlin unit tests (test only, not in the app).
+
+**Out of scope:** creating mangas and chapters (R3, R5); backup (R15); deleting (R13).
+
+---|---|---|
 | Storage API | `Storage` in `lib/web/storage.dart`: `open()`, `readPrefs()` / `writePrefs(Map)`, `put/get/delete/list` of JSON records by kind (`manga`, `chapter`), `putFile/getFile/deleteFile` for page bytes, `persist()`. Browser version on IndexedDB (database `manga_reader`, stores `prefs`, `records`, `files`) through `dart:js_interop`; an in-memory version for tests and the VM | `lib/web/storage.dart`, `storage_browser.dart`, `storage_memory.dart` (new) |
 | Preferences | `AppSettings` gets `toJson`/`fromJson` (theme mode, accent id, custom hex). Unknown or broken values fall back to the defaults | `app.dart` |
 | Save on change | `app.dart` listens to `AppSettings` and writes the preferences on every change | `app.dart` |
