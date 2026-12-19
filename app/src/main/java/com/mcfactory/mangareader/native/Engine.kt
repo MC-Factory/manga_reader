@@ -9,6 +9,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.provider.OpenableColumns
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +22,7 @@ import uniffi.manga_engine.InternalException
 import uniffi.manga_engine.LibraryException
 import uniffi.manga_engine.MangaLibrary
 import uniffi.manga_engine.engineVersion
+import uniffi.manga_engine.naturalOrder
 import uniffi.manga_engine.shrinkImage
 
 object Engine {
@@ -76,6 +78,50 @@ object Engine {
 
     suspend fun deleteFile(id: String) = call { deleteFile(id) }
 
+    // ---- Drafts: the pages of a chapter that is not saved yet ----
+
+    /**
+     * Fills a draft with pictures the user picked and gives its pages, sorted
+     * by file name. Reads JPEG, PNG, WebP and GIF.
+     */
+    suspend fun draftFromImages(context: Context, draft: String, sources: List<Uri>): List<String> {
+        val order = call { naturalOrder(sources.map { name(context, it) }) }
+        return order.map { i -> call { withPicked(context, sources[i.toInt()]) { draftAddImage(draft, it.path) } } }
+    }
+
+    /** The same with the pictures inside a CBZ/ZIP file; empty if there are none. */
+    suspend fun draftFromZip(context: Context, draft: String, source: Uri): List<String> = call {
+        withPicked(context, source) { draftFromZip(draft, it.path) }
+    }
+
+    /** A page of a draft, like `image`. */
+    suspend fun draftImage(draft: String, page: String, width: Int, height: Int): Bitmap? = call {
+        draftPagePath(draft, page)?.let { path -> decode(width, height) { BitmapFactory.decodeFile(path, it) } }
+    }
+
+    /** A page of a draft as a JPEG with its long side at most `maxSide` pixels. */
+    suspend fun shrinkDraftPage(draft: String, page: String, maxSide: Int, quality: Int = 85): ByteArray = call {
+        val path = draftPagePath(draft, page) ?: throw IOException("The page is gone")
+        shrinkImage(path, maxSide.toUInt(), quality.toUByte())
+    }
+
+    /** Turns the pages in `order` into library files and gives their ids. If it fails, the draft stays. */
+    suspend fun saveDraft(draft: String, chapterId: String, order: List<String>): List<String> =
+        call { saveDraft(draft, chapterId, order) }
+
+    suspend fun discardDraft(draft: String) = call { discardDraft(draft) }
+
+    /** The file name of something the user picked. */
+    suspend fun fileName(context: Context, source: Uri): String = withContext(Dispatchers.IO) { name(context, source) }
+
+    private fun name(context: Context, source: Uri): String {
+        val columns = arrayOf(OpenableColumns.DISPLAY_NAME)
+        val name = context.contentResolver.query(source, columns, null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+        return name ?: source.lastPathSegment.orEmpty()
+    }
+
     // ---- Pictures ----
 
     /**
@@ -117,6 +163,9 @@ object Engine {
         try {
             opened.action()
         } catch (e: LibraryException) {
+            throw IOException(e)
+        } catch (e: InternalException) {
+            // A decoder gave up on a damaged file.
             throw IOException(e)
         }
     }

@@ -2,9 +2,11 @@
 
 use std::fs::File;
 use std::io::BufReader;
+use std::path::Path;
 
 use image::codecs::jpeg::JpegEncoder;
 use image::imageops::FilterType;
+use image::metadata::Orientation;
 use image::{DynamicImage, ImageDecoder, ImageError, ImageReader, Rgb, RgbImage};
 
 use crate::LibraryError;
@@ -26,8 +28,7 @@ impl From<ImageError> for LibraryError {
 /// picture keeps its size. `quality` goes from 1 to 100.
 #[uniffi::export]
 pub fn shrink_image(source_path: String, max_side: u32, quality: u8) -> Result<Vec<u8>, LibraryError> {
-    let reader = ImageReader::new(BufReader::new(File::open(source_path)?)).with_guessed_format()?;
-    let mut decoder = reader.into_decoder()?;
+    let mut decoder = decoder(Path::new(&source_path))?;
     if decoder.total_bytes() > MAX_DECODED {
         return Err(LibraryError::InvalidImage { reason: "too large".to_string() });
     }
@@ -45,6 +46,20 @@ pub fn shrink_image(source_path: String, max_side: u32, quality: u8) -> Result<V
     Ok(jpeg)
 }
 
+/// True if the picture can be shown as it is: its long side is at most
+/// `max_side` and it is not stored turned. Only reads its header.
+pub(crate) fn is_ready(path: &Path, max_side: u32) -> Result<bool, LibraryError> {
+    let mut decoder = decoder(path)?;
+    let (width, height) = decoder.dimensions();
+    Ok(width.max(height) <= max_side && decoder.orientation()? == Orientation::NoTransforms)
+}
+
+/// The format comes from the content, not from the name.
+fn decoder(path: &Path) -> Result<impl ImageDecoder, LibraryError> {
+    let reader = ImageReader::new(BufReader::new(File::open(path)?)).with_guessed_format()?;
+    Ok(reader.into_decoder()?)
+}
+
 /// JPEG has no transparency: what was transparent becomes white.
 fn on_white(picture: DynamicImage) -> RgbImage {
     if !picture.color().has_alpha() {
@@ -59,7 +74,7 @@ fn on_white(picture: DynamicImage) -> RgbImage {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use image::{ImageFormat, Rgba, RgbaImage};
     use std::fs;
@@ -90,18 +105,18 @@ mod tests {
     }
 
     /// The left half red and the right half blue.
-    fn halves(width: u32, height: u32) -> DynamicImage {
+    pub(crate) fn halves(width: u32, height: u32) -> DynamicImage {
         RgbImage::from_fn(width, height, |x, _| if x < width / 2 { RED } else { BLUE }).into()
     }
 
-    fn encoded(picture: &DynamicImage, format: ImageFormat) -> Vec<u8> {
+    pub(crate) fn encoded(picture: &DynamicImage, format: ImageFormat) -> Vec<u8> {
         let mut bytes = std::io::Cursor::new(Vec::new());
         picture.write_to(&mut bytes, format).unwrap();
         bytes.into_inner()
     }
 
     /// Puts an EXIF block that only has the orientation into a JPEG.
-    fn with_orientation(jpeg: &[u8], orientation: u8) -> Vec<u8> {
+    pub(crate) fn with_orientation(jpeg: &[u8], orientation: u8) -> Vec<u8> {
         let mut exif = b"Exif\0\0MM\0\x2a\0\0\0\x08\0\x01".to_vec();
         exif.extend([0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0]);
         exif.extend([0; 4]);

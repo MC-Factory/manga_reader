@@ -25,7 +25,7 @@ Source of truth for the project's progress. Updated in the same commit that impl
 | R2 | Local storage on the device | 🟢 Done |
 | R3 | Create and edit manga | 🟢 Done |
 | R4 | Manga view and chapter list | 🟢 Done |
-| R5 | Create chapter from images or CBZ/ZIP | ⚪ Pending (plan ready, native) |
+| R5 | Create chapter from images or CBZ/ZIP | 🟢 Done |
 | R6 | Reader | ⚪ Pending (Flutter version in history) |
 | R15 | Storage usage and backup | ⚪ Pending (plan to redo for Android) |
 | R10 | Home: continue reading and recents | ⚪ Pending |
@@ -331,7 +331,7 @@ The table is in the planned order. Since R16 the app is a native Android app (Ko
 ---
 
 ## R5 · Create chapter from images or CBZ/ZIP
-**Status:** ⚪ Pending (plan ready, native) · **Commit:** —
+**Status:** 🟢 Done · **Commit:** `R5: Create chapter from images or CBZ/ZIP (native)`
 
 > The Flutter version is in the git history at `ebd0710`. This is the native plan.
 
@@ -340,17 +340,17 @@ The table is in the planned order. Since R16 the app is a native Android app (Ko
 **Visible result:** a chapter made from gallery images or from a CBZ appears in the manga's list with its page count and stays after closing the app.
 
 **Acceptance criteria**
-- [ ] Source: two cards, *Images* ("Choose the pages; they are sorted by name", several at once) and *CBZ or ZIP file* ("A chapter packed in one file"); both open Android's file picker
-- [ ] A CBZ/ZIP is read by the engine: only images (JPG, PNG, WebP, GIF), skipping `__MACOSX`, folders and hidden files, sorted by name the way people expect (page2 before page10); stored and deflated entries both work; a 500 MB CBZ does not fill memory
-- [ ] After choosing: a summary panel (file name or "N images", page count) with *Change*
-- [ ] Chapter: *Number* (the next one suggested, numeric keyboard) and *Title* (optional). If the number exists: "Chapter N already exists; saving replaces it."
-- [ ] Pages: "Pages · N" with *Reverse* and *By name*; numbered thumbnails in three columns with *First* and *Last* tags
-- [ ] Tapping a page selects it and shows a floating bar: "Page N", move to start, left, right, to end, use as manga cover, remove (44 dp buttons with labels)
-- [ ] *Save chapter* is disabled without pages or a valid number, with the reason below
-- [ ] Saving stores the pages and the chapter, replaces a chapter with the same number (deleting its files) and returns to the view with "Chapter N saved"; leaving without saving deletes the draft files
-- [ ] Pages keep their quality; only images over 3000 px on their long side are reduced. Thumbnails are decoded small, so 200 pages scroll smoothly
-- [ ] "Use as manga cover" sets the cover (1200 px, as in R3)
-- [ ] Library card for a manga with chapters not started yet: "Not started" (today it would say "Ch. 0")
+- [x] Source: two cards, *Images* ("Choose the pages; they are sorted by name", several at once) and *CBZ or ZIP file* ("A chapter packed in one file"); both open Android's file picker
+- [x] A CBZ/ZIP is read by the engine: only images (JPG, PNG, WebP, GIF), skipping `__MACOSX`, folders and hidden files, sorted by name the way people expect (page2 before page10); stored and deflated entries both work; a 500 MB CBZ does not fill memory
+- [x] After choosing: a summary panel (file name or "N images", page count) with *Change*
+- [x] Chapter: *Number* (the next one suggested, numeric keyboard) and *Title* (optional). If the number exists: "Chapter N already exists; saving replaces it."
+- [x] Pages: "Pages · N" with *Reverse* and *By name*; numbered thumbnails in three columns with *First* and *Last* tags
+- [x] Tapping a page selects it and shows a floating bar: "Page N", move to start, left, right, to end, use as manga cover, remove (44 dp buttons with labels)
+- [x] *Save chapter* is disabled without pages or a valid number, with the reason below
+- [x] Saving stores the pages and the chapter, replaces a chapter with the same number (deleting its files) and returns to the view with "Chapter N saved"; leaving without saving deletes the draft files
+- [x] Pages keep their quality; only images over 3000 px on their long side are reduced. Thumbnails are decoded small, so 200 pages scroll smoothly
+- [x] "Use as manga cover" sets the cover (1200 px, as in R3)
+- [x] Library card for a manga with chapters not started yet: "Not started" (today it would say "Ch. 0")
 
 **Plan**
 
@@ -369,7 +369,17 @@ The table is in the planned order. Since R16 the app is a native Android app (Ko
 
 **Verification:** `cargo test`, `gradlew test assembleDebug`; on the phone: a chapter from several gallery images and one from a real CBZ (deflated, page1/2/3/10/11), reorder, use a page as cover, save, force-stop and reopen; a chapter with 200 pages scrolls smoothly; test data removed afterwards.
 
-**Packages to approve:** the Rust crate `zip` (reading CBZ/ZIP files), with only the deflate feature.
+**Packages:** the Rust crate `zip` (reading CBZ/ZIP files), with only the deflate feature.
+
+**Notes from the implementation**
+- Pages are made ready when they enter the draft, not when saving: the ones over 3000 px are reduced and the ones stored turned (EXIF) are put upright, both as JPEG at quality 90. The rest are copied byte by byte. Saving only moves files, so it is instant.
+- The engine sorts the picked images with `natural_order`; "By name" goes back to that order, so Kotlin does not need its own comparison.
+- Replacing a chapter keeps its id: the record changes in one write and then the old pages are deleted.
+- The drafts live in `drafts/` in the library folder and are emptied when the library is opened, in case Android closed the app with the form open. The form itself is not kept in that case.
+- `FieldRow` with `numeric` selects the number when touched. Without it the cursor landed before the suggested number and typing 1 over a suggested 2 gave 12.
+- Android's picker for *Images* only offers JPG, PNG, WebP and GIF. Its Downloads view shows a copied file only after Android has indexed it.
+- A very long strip (webtoon) is also reduced to 3000 px on its long side, so it loses width. To review if strips are added.
+- Checked on a Galaxy SM-S948B with Android 16: a deflated CBZ (page1/2/3/10/11 plus hidden files), six images with one of 3600 × 5112, reorder, remove, cover, clash and replacement, a file that is not a ZIP, force-stop and reopen, and a 200-page CBZ (95% of the frames under 15 ms while scrolling, debug build). A 500 MB file was not tried; files are copied in pieces. The test data was removed afterwards.
 
 **Out of scope:** reading the chapter (R6), editing a saved chapter (R9), PDF (R7).
 

@@ -3,6 +3,7 @@
 //! ```text
 //! records/<kind>/<id>.json   small JSON texts (mangas, chapters)
 //! files/<id>                 covers and pages
+//! drafts/<id>/<page>         pages of a chapter that is not saved yet
 //! ```
 //!
 //! The engine does not read the JSON; it only keeps it. Every write goes to a
@@ -25,6 +26,8 @@ pub enum LibraryError {
     Storage { reason: String },
     /// The file is not a picture the engine can read.
     InvalidImage { reason: String },
+    /// The file is not a CBZ/ZIP the engine can read.
+    InvalidZip { reason: String },
 }
 
 impl std::fmt::Display for LibraryError {
@@ -33,6 +36,7 @@ impl std::fmt::Display for LibraryError {
             Self::InvalidId { id } => write!(f, "invalid id: {id:?}"),
             Self::Storage { reason } => write!(f, "storage: {reason}"),
             Self::InvalidImage { reason } => write!(f, "invalid image: {reason}"),
+            Self::InvalidZip { reason } => write!(f, "invalid zip: {reason}"),
         }
     }
 }
@@ -45,7 +49,7 @@ impl From<io::Error> for LibraryError {
     }
 }
 
-type Result<T> = std::result::Result<T, LibraryError>;
+pub(crate) type Result<T> = std::result::Result<T, LibraryError>;
 
 #[derive(Debug, PartialEq, uniffi::Record)]
 pub struct Record {
@@ -63,12 +67,14 @@ pub struct MangaLibrary {
 #[uniffi::export]
 impl MangaLibrary {
     /// Opens the folder and creates it if it is missing. Open it only once:
-    /// it also clears the temporary files of writes that never finished.
+    /// it also clears the temporary files of writes that never finished and
+    /// the drafts that were never saved.
     #[uniffi::constructor]
     pub fn open(path: String) -> Result<Self> {
         let root = PathBuf::from(path);
         fs::create_dir_all(root.join("records"))?;
         fs::create_dir_all(root.join("files"))?;
+        remove_dir(&root.join("drafts"))?;
         clear_temp(&root)?;
         Ok(Self { root, temp_count: AtomicU64::new(0) })
     }
@@ -151,12 +157,16 @@ impl MangaLibrary {
         Ok(self.kind_dir(kind)?.join(format!("{}.json", check(id)?)))
     }
 
-    fn file(&self, id: &str) -> Result<PathBuf> {
+    pub(crate) fn file(&self, id: &str) -> Result<PathBuf> {
         Ok(self.root.join("files").join(check(id)?))
     }
 
+    pub(crate) fn draft_dir(&self, draft: &str) -> Result<PathBuf> {
+        Ok(self.root.join("drafts").join(check(draft)?))
+    }
+
     /// Fills a temporary file in the same folder and renames it to `path`.
-    fn write(&self, path: &Path, fill: impl FnOnce(&mut File) -> io::Result<()>) -> Result<()> {
+    pub(crate) fn write(&self, path: &Path, fill: impl FnOnce(&mut File) -> io::Result<()>) -> Result<()> {
         let count = self.temp_count.fetch_add(1, Ordering::Relaxed);
         let temp = path.with_file_name(format!("{TEMP_PREFIX}{count}"));
         let result = File::create(&temp)
@@ -174,7 +184,7 @@ impl MangaLibrary {
 
 /// Ids and kinds become file names: letters, digits, `-`, `_` and `.`, and
 /// never a dot first, so they cannot leave the folder.
-fn check(id: &str) -> Result<&str> {
+pub(crate) fn check(id: &str) -> Result<&str> {
     let allowed = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.');
     if id.is_empty() || id.len() > 200 || id.starts_with('.') || !id.chars().all(allowed) {
         return Err(LibraryError::InvalidId { id: id.to_string() });
@@ -189,6 +199,14 @@ fn text(bytes: Vec<u8>) -> Option<String> {
 
 fn remove(path: &Path) -> Result<()> {
     match fs::remove_file(path) {
+        Err(e) if e.kind() != ErrorKind::NotFound => Err(e.into()),
+        _ => Ok(()),
+    }
+}
+
+/// Deleting a folder that does not exist is not an error.
+pub(crate) fn remove_dir(path: &Path) -> Result<()> {
+    match fs::remove_dir_all(path) {
         Err(e) if e.kind() != ErrorKind::NotFound => Err(e.into()),
         _ => Ok(()),
     }
@@ -222,17 +240,17 @@ fn folder_size(dir: &Path) -> io::Result<u64> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     /// A library in its own temporary folder, deleted at the end.
-    struct Temp {
-        library: MangaLibrary,
-        dir: PathBuf,
+    pub(crate) struct Temp {
+        pub(crate) library: MangaLibrary,
+        pub(crate) dir: PathBuf,
     }
 
     impl Temp {
-        fn new(name: &str) -> Self {
+        pub(crate) fn new(name: &str) -> Self {
             let dir = std::env::temp_dir().join(format!("manga_engine_{}_{name}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
             Self { library: open(&dir), dir }
@@ -245,11 +263,11 @@ mod tests {
         }
     }
 
-    fn open(dir: &Path) -> MangaLibrary {
+    pub(crate) fn open(dir: &Path) -> MangaLibrary {
         MangaLibrary::open(dir.to_str().unwrap().to_string()).unwrap()
     }
 
-    fn s(text: &str) -> String {
+    pub(crate) fn s(text: &str) -> String {
         text.to_string()
     }
 

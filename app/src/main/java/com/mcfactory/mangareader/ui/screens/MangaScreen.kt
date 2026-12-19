@@ -38,6 +38,7 @@ import com.mcfactory.mangareader.data.ChapterState
 import com.mcfactory.mangareader.data.Manga
 import com.mcfactory.mangareader.data.continueAt
 import com.mcfactory.mangareader.data.latestFirst
+import com.mcfactory.mangareader.data.pagesText
 import com.mcfactory.mangareader.data.state
 import com.mcfactory.mangareader.data.summary
 import com.mcfactory.mangareader.ui.base.LocalStyle
@@ -119,7 +120,7 @@ fun MangaScreen(
                     val state = chapter.state(manga)
                     GroupRow(
                         title = chapter.label,
-                        subtitle = if (chapter.pages.size == 1) "1 page" else "${chapter.pages.size} pages",
+                        subtitle = pagesText(chapter.pages.size),
                         dimmed = state == ChapterState.Read,
                         trailing = {
                             Row(verticalAlignment = Alignment.CenterVertically) {

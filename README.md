@@ -46,7 +46,7 @@ app/src/main/java/com/mcfactory/mangareader/
     Pressable.kt     Touch behavior (shrink on press, semantics)
   ui/blocks/    Building blocks. One file = one independent component.
   ui/screens/   Screens. They only compose blocks.
-  data/         Plain data (Manga, Chapter): JSON, order and search.
+  data/         Plain data (Manga, Chapter, ChapterDraft): JSON, order and search.
   native/
     Engine.kt        The only door to the Rust engine
   App.kt        Root: theme, preferences and navigation between screens.
@@ -55,6 +55,8 @@ app/src/main/res/    Icons, app name and the window's first color.
 app/src/test/    Unit tests of the Kotlin side (JUnit).
 native/src/     Rust crate `manga_engine`; what it exports reaches Kotlin through UniFFI.
   library.rs       The library folder: records (JSON) and files (covers, pages)
+  drafts.rs        Pages of a chapter that is not saved yet, and their order by name
+  zip_import.rs    Reads the pages of a CBZ/ZIP file
   images.rs        Picked pictures: right side up, smaller, as JPEG
   lib.rs           Engine version
 ```
@@ -103,6 +105,7 @@ There are no layers (no repositories, services or use cases). There are **blocks
 | `FieldRow`         | Label and text field in a panel         |
 | `CoverImage`       | Cover at a fixed size, or a flat color  |
 | `CoverCard`        | Cover with title and subtitle below     |
+| `PageThumb`        | Numbered page thumbnail, selectable     |
 | `Notice`           | Short notice in the accent color        |
 | `TagText`          | Short bold label in the accent color    |
 | `SearchField`      | Search field                            |
@@ -120,4 +123,5 @@ The other blocks of the Flutter version are ported with the requirement that nee
 | [UniFFI](https://github.com/mozilla/uniffi-rs) (Rust) | 0.33.0 | Generates the Kotlin side of the Rust engine | `native/`, `native/Engine.kt` |
 | [JNA](https://github.com/java-native-access/jna) | 5.19.1 | Required by the code UniFFI generates | Generated bindings only |
 | [image](https://github.com/image-rs/image) (Rust) | 0.25.10 | Reads, turns and shrinks pictures; only JPEG, PNG, WebP and GIF | `native/src/images.rs` |
+| [zip](https://github.com/zip-rs/zip2) (Rust) | 9.10.0 | Reads CBZ/ZIP files; only deflate | `native/src/zip_import.rs` |
 | [JUnit 4](https://github.com/junit-team/junit4) | 4.13.2 | Kotlin unit tests; not in the app | `app/src/test/` |

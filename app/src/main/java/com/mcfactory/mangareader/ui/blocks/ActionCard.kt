@@ -26,9 +26,9 @@ import com.mcfactory.mangareader.R
 import com.mcfactory.mangareader.ui.base.LocalStyle
 import com.mcfactory.mangareader.ui.base.Pressable
 
-/** `icon` is a drawable. */
+/** `icon` is a drawable. Disabled when `onPressed` is null. */
 @Composable
-fun ActionCard(icon: Int, title: String, onPressed: () -> Unit, modifier: Modifier = Modifier, subtitle: String? = null) {
+fun ActionCard(icon: Int, title: String, onPressed: (() -> Unit)?, modifier: Modifier = Modifier, subtitle: String? = null) {
     val s = LocalStyle.current
     val shape = RoundedCornerShape(s.rLarge)
     Pressable(onPressed, modifier.fillMaxWidth(), label = if (subtitle == null) title else "$title. $subtitle") {

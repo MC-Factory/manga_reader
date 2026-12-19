@@ -87,7 +87,11 @@ fun LibraryScreen(
                 items(items, key = { it.id }) { manga ->
                     CoverCard(
                         title = manga.title,
-                        subtitle = if (manga.chapters == 0) "No chapters" else "Ch. ${manga.current}",
+                        subtitle = when {
+                            manga.chapters == 0 -> "No chapters"
+                            manga.current == 0 -> "Not started"
+                            else -> "Ch. ${manga.current}"
+                        },
                         image = cover(manga, DpSize(190.dp, 190.dp)),
                         placeholder = manga.color,
                         onPressed = onOpenManga?.let { { it(manga) } },

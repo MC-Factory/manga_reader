@@ -8,6 +8,7 @@ package com.mcfactory.mangareader
 import android.app.UiModeManager
 import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.text.format.Formatter
@@ -16,6 +17,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -35,6 +39,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -51,14 +56,17 @@ import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.mcfactory.mangareader.data.Chapter
+import com.mcfactory.mangareader.data.ChapterDraft
 import com.mcfactory.mangareader.data.Manga
 import com.mcfactory.mangareader.data.newestFirst
+import com.mcfactory.mangareader.data.nextNumber
 import com.mcfactory.mangareader.native.Engine
 import com.mcfactory.mangareader.ui.base.AccentPreset
 import com.mcfactory.mangareader.ui.base.LocalStyle
 import com.mcfactory.mangareader.ui.base.StyleData
 import com.mcfactory.mangareader.ui.blocks.FloatingTabBar
 import com.mcfactory.mangareader.ui.blocks.TabItem
+import com.mcfactory.mangareader.ui.screens.ChapterFormScreen
 import com.mcfactory.mangareader.ui.screens.CreateScreen
 import com.mcfactory.mangareader.ui.screens.LibraryScreen
 import com.mcfactory.mangareader.ui.screens.MangaDraft
@@ -66,6 +74,7 @@ import com.mcfactory.mangareader.ui.screens.MangaFormScreen
 import com.mcfactory.mangareader.ui.screens.MangaListScreen
 import com.mcfactory.mangareader.ui.screens.MangaScreen
 import com.mcfactory.mangareader.ui.screens.NewCover
+import com.mcfactory.mangareader.ui.screens.PagesSource
 import com.mcfactory.mangareader.ui.screens.PlaceholderScreen
 import com.mcfactory.mangareader.ui.screens.SettingsScreen
 import com.mcfactory.mangareader.ui.screens.ThemeMode
@@ -73,6 +82,7 @@ import java.io.IOException
 import kotlin.random.Random
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -145,73 +155,123 @@ private suspend fun loadChapters(context: Context): List<Chapter> {
 /** Long side of a saved cover, in pixels. */
 private const val COVER_SIDE = 1200
 
-/** Saves a manga (a new one when `old` is null) with its cover, and gives it back. */
-private suspend fun saveManga(old: Manga?, draft: MangaDraft): Manga {
+private fun newId(): String = System.currentTimeMillis().toString(36) + Random.nextInt(1 shl 30).toString(36)
+
+/**
+ * Saves a manga (a new one when `old` is null) and gives it back. Without
+ * `coverBytes` the current cover stays, unless `removeCover`.
+ */
+private suspend fun saveManga(old: Manga?, title: String, coverBytes: ByteArray?, removeCover: Boolean = false): Manga {
     val now = System.currentTimeMillis()
-    val id = old?.id ?: (now.toString(36) + Random.nextInt(1 shl 30).toString(36))
-    val newCover = draft.newCover?.let { "cover-$id-${now.toString(36)}" }
-    val cover = newCover ?: old?.cover.takeUnless { draft.removeCover }
-    val manga = (old ?: Manga(id = id, title = "", created = now)).copy(title = draft.title, cover = cover, updated = now)
+    val id = old?.id ?: newId()
+    val newCover = coverBytes?.let { "cover-$id-${now.toString(36)}" }
+    val cover = newCover ?: old?.cover.takeUnless { removeCover }
+    val manga = (old ?: Manga(id = id, title = "", created = now)).copy(title = title, cover = cover, updated = now)
     try {
-        if (newCover != null) Engine.putFile(newCover, draft.newCover.bytes)
+        if (newCover != null) Engine.putFile(newCover, coverBytes)
         Engine.put("manga", id, manga.toJson())
     } catch (e: IOException) {
-        if (newCover != null) deleteCover(newCover)
+        if (newCover != null) deleteFile(newCover)
         throw e
     }
     // The record already points to the new cover; the old file can go.
-    if (old?.cover != null && old.cover != cover) deleteCover(old.cover)
+    if (old?.cover != null && old.cover != cover) deleteFile(old.cover)
     return manga
 }
 
 /** A file that cannot be deleted only takes space; it is not a failure for the user. */
-private suspend fun deleteCover(id: String) {
+private suspend fun deleteFile(id: String) {
     try {
         Engine.deleteFile(id)
     } catch (_: IOException) {
     }
 }
 
-/** Covers read from disk when they are shown; the latest ones stay in memory. */
-private class Covers {
+/**
+ * Saves a chapter with the pages of a draft and gives it back. With `old` it
+ * takes its place, in one write, and then the old pages are deleted.
+ */
+private suspend fun saveChapter(mangaId: String, old: Chapter?, draftId: String, draft: ChapterDraft): Chapter {
+    val now = System.currentTimeMillis()
+    val id = old?.id ?: newId()
+    val chapter = Chapter(
+        id = id,
+        mangaId = mangaId,
+        number = draft.number,
+        title = draft.title,
+        pages = Engine.saveDraft(draftId, "$id-${now.toString(36)}", draft.pages),
+        created = now,
+    )
+    try {
+        Engine.put("chapter", id, chapter.toJson())
+    } catch (e: IOException) {
+        chapter.pages.forEach { deleteFile(it) }
+        throw e
+    }
+    old?.pages?.forEach { deleteFile(it) }
+    return chapter
+}
+
+/** Also when the form is gone. What cannot be deleted goes when the library is opened again. */
+private suspend fun discardDraft(id: String) = withContext(NonCancellable) {
+    try {
+        Engine.discardDraft(id)
+    } catch (_: IOException) {
+    }
+}
+
+/** Covers and pages read from disk when they are shown; the latest ones stay in memory. */
+private class Pictures {
     private val recent = object : LruCache<String, ImageBitmap>((Runtime.getRuntime().maxMemory() / 6).toInt()) {
         override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
     }
 
     /** Null without a cover or until it is read. */
     @Composable
-    fun of(manga: Manga, size: DpSize): ImageBitmap? {
+    fun cover(manga: Manga, size: DpSize): ImageBitmap? {
         val file = manga.cover ?: return null
+        return picture(file, size) { width, height -> Engine.image(file, width, height) }
+    }
+
+    /** A page of a draft; null until it is read. */
+    @Composable
+    fun page(draft: String, page: String, size: DpSize): ImageBitmap? =
+        picture("$draft/$page", size) { width, height -> Engine.draftImage(draft, page, width, height) }
+
+    @Composable
+    private fun picture(name: String, size: DpSize, read: suspend (Int, Int) -> Bitmap?): ImageBitmap? {
         val (width, height) = with(LocalDensity.current) { size.width.roundToPx() to size.height.roundToPx() }
-        val id = "$file $width $height"
+        val id = "$name $width $height"
         return key(id) {
             produceState(recent[id]) {
-                if (value == null) value = read(file, width, height)?.also { recent.put(id, it) }
+                if (value != null) return@produceState
+                value = try {
+                    read(width, height)?.asImageBitmap()?.also { recent.put(id, it) }
+                } catch (_: IOException) {
+                    null
+                }
             }.value
         }
     }
-
-    private suspend fun read(file: String, width: Int, height: Int) = try {
-        Engine.image(file, width, height)?.asImageBitmap()
-    } catch (_: IOException) {
-        null
-    }
 }
 
-/** Gives a function that opens Android's photo picker and waits for the choice; null if nothing was chosen. */
+/** Gives a function that opens one of Android's pickers and waits for the choice. */
 @Composable
-private fun rememberPhotoPicker(): suspend () -> Uri? {
-    val waiting = remember { arrayOfNulls<CompletableDeferred<Uri?>>(1) }
-    val launcher = rememberLauncherForActivityResult(PickVisualMedia()) { waiting[0]?.complete(it) }
+private fun <I, O> rememberPicker(picker: ActivityResultContract<I, O>): suspend (I) -> O {
+    val waiting = remember { arrayOfNulls<CompletableDeferred<O>>(1) }
+    val launcher = rememberLauncherForActivityResult(picker) { waiting[0]?.complete(it) }
     return remember(launcher) {
-        {
-            val choice = CompletableDeferred<Uri?>()
+        { input ->
+            val choice = CompletableDeferred<O>()
             waiting[0] = choice
-            launcher.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+            launcher.launch(input)
             choice.await()
         }
     }
 }
+
+/** The image types the engine reads. */
+private val imageTypes = arrayOf("image/jpeg", "image/png", "image/webp", "image/gif")
 
 /** Steps inside the Create tab. */
 private enum class CreateStep { Home, List, Form }
@@ -259,8 +319,11 @@ fun App() {
         val counts = chapters.groupingBy { it.mangaId }.eachCount()
         saved?.map { it.copy(chapters = counts[it.id] ?: 0) }
     }
-    val covers = remember { Covers() }
-    val pickPhoto = rememberPhotoPicker()
+    val pictures = remember { Pictures() }
+    val pickPhoto = rememberPicker(PickVisualMedia())
+    val pickImages = rememberPicker(OpenMultipleDocuments())
+    val pickFile = rememberPicker(OpenDocument())
+    val scope = rememberCoroutineScope()
 
     var step by rememberSaveable { mutableStateOf(CreateStep.Home) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
@@ -272,7 +335,21 @@ fun App() {
     var openNotice by rememberSaveable { mutableStateOf<String?>(null) }
     val open = mangas?.find { it.id == openId }
 
+    // The New chapter form, over the view of the manga, and the draft with its
+    // pages. Not kept if Android closes the app: the engine drops the drafts.
+    var creating by remember { mutableStateOf(false) }
+    var draftId by remember { mutableStateOf<String?>(null) }
+    var savingChapter by remember { mutableStateOf(false) }
+
+    fun closeChapterForm() {
+        val left = draftId
+        creating = false
+        draftId = null
+        if (left != null && !savingChapter) scope.launch { discardDraft(left) }
+    }
+
     fun openManga(id: String?) {
+        closeChapterForm()
         openId = id
         openEditing = false
         openNotice = null
@@ -294,6 +371,7 @@ fun App() {
     }
 
     fun back() = when {
+        creating -> closeChapterForm()
         openEditing -> openEditing = false
         openId != null -> openManga(null)
         tab != 2 || step == CreateStep.Home -> openTab(0)
@@ -304,7 +382,7 @@ fun App() {
 
     /** Not cancelled halfway if the user leaves the form. */
     suspend fun save(old: Manga?, draft: MangaDraft) = withContext(NonCancellable) {
-        val manga = saveManga(old, draft)
+        val manga = saveManga(old, draft.title, draft.newCover?.bytes, draft.removeCover)
         saved = (saved.orEmpty().filter { it.id != manga.id } + manga).newestFirst()
         when {
             openEditing -> {
@@ -322,11 +400,72 @@ fun App() {
 
     val density = LocalDensity.current
     suspend fun pickCover(size: DpSize): NewCover? {
-        val photo = pickPhoto() ?: return null
+        val photo = pickPhoto(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) ?: return null
         val bytes = Engine.shrinkImage(context, photo, COVER_SIDE)
         val (width, height) = with(density) { size.width.roundToPx() to size.height.roundToPx() }
         val image = Engine.image(bytes, width, height) ?: throw IOException("Cannot show the cover")
         return NewCover(bytes, image.asImageBitmap())
+    }
+
+    /** Puts what the user picked in a new draft, in place of the one there was. */
+    suspend fun readPages(label: String, read: suspend (String) -> List<String>): PagesSource? {
+        val next = newId()
+        var kept = false
+        try {
+            val pages = read(next)
+            // The user left the form in the meantime.
+            if (!creating) return null
+            if (pages.isNotEmpty()) {
+                val previous = draftId
+                draftId = next
+                kept = true
+                if (previous != null) discardDraft(previous)
+            }
+            return PagesSource(label, pages)
+        } finally {
+            if (!kept) discardDraft(next)
+        }
+    }
+
+    suspend fun pickPageImages(): PagesSource? {
+        val images = pickImages(imageTypes)
+        if (images.isEmpty()) return null
+        val label = if (images.size == 1) "1 image" else "${images.size} images"
+        return readPages(label) { Engine.draftFromImages(context, it, images) }
+    }
+
+    suspend fun pickPageZip(): PagesSource? {
+        // Any type: Android often does not know the one of a CBZ.
+        val file = pickFile(arrayOf("*/*")) ?: return null
+        return readPages(Engine.fileName(context, file)) { Engine.draftFromZip(context, it, file) }
+    }
+
+    suspend fun useAsCover(manga: Manga, page: String) = withContext(NonCancellable) {
+        val bytes = Engine.shrinkDraftPage(draftId ?: throw IOException("No draft"), page, COVER_SIDE)
+        val changed = saveManga(manga, manga.title, bytes)
+        saved = (saved.orEmpty().filter { it.id != changed.id } + changed).newestFirst()
+    }
+
+    /** Not cancelled halfway if the user leaves the form. */
+    suspend fun saveNewChapter(manga: Manga, draft: ChapterDraft) = withContext(NonCancellable) {
+        val id = draftId ?: throw IOException("No draft")
+        val old = chapters.find { it.mangaId == manga.id && it.number == draft.number }
+        savingChapter = true
+        try {
+            val chapter = saveChapter(manga.id, old, id, draft)
+            chapters = chapters.filter { it.id != chapter.id } + chapter
+            if (draftId == id) {
+                draftId = null
+                creating = false
+                openNotice = "Chapter ${chapter.number} saved"
+            }
+        } catch (e: IOException) {
+            // The user left the form while it was saving.
+            if (draftId != id) discardDraft(id)
+            throw e
+        } finally {
+            savingChapter = false
+        }
     }
 
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
@@ -340,25 +479,41 @@ fun App() {
             if (open != null && openEditing) {
                 MangaFormScreen(
                     manga = open,
-                    cover = { manga, size -> covers.of(manga, size) },
+                    cover = { manga, size -> pictures.cover(manga, size) },
                     onPickCover = ::pickCover,
                     onSave = { save(open, it) },
+                    onBack = ::back,
+                )
+            } else if (open != null && creating) {
+                val own = chapters.filter { it.mangaId == open.id }
+                ChapterFormScreen(
+                    mangaTitle = open.title,
+                    taken = own.map { it.number }.toSet(),
+                    suggested = own.nextNumber(),
+                    thumb = { page, size -> draftId?.let { pictures.page(it, page, size) } },
+                    onPickImages = ::pickPageImages,
+                    onPickZip = ::pickPageZip,
+                    onUseAsCover = { useAsCover(open, it) },
+                    onSave = { saveNewChapter(open, it) },
                     onBack = ::back,
                 )
             } else if (open != null) {
                 MangaScreen(
                     manga = open,
                     chapters = chapters.filter { it.mangaId == open.id },
-                    cover = { manga, size -> covers.of(manga, size) },
+                    cover = { manga, size -> pictures.cover(manga, size) },
                     notice = openNotice,
                     onBack = ::back,
                     onEdit = {
                         openEditing = true
                         openNotice = null
                     },
-                    // R6, R5, R6 and R9.
+                    // R6, R6 and R9.
                     onContinue = { openNotice = SOON },
-                    onCreateChapter = { openNotice = SOON },
+                    onCreateChapter = {
+                        creating = true
+                        openNotice = null
+                    },
                     onOpenChapter = { openNotice = SOON },
                     onEditChapter = { openNotice = SOON },
                 )
@@ -366,7 +521,7 @@ fun App() {
                 0 -> places.SaveableStateProvider("library") {
                     LibraryScreen(
                         mangas = mangas,
-                        cover = { manga, size -> covers.of(manga, size) },
+                        cover = { manga, size -> pictures.cover(manga, size) },
                         onAdd = { openTab(2) },
                         onOpenManga = { openManga(it.id) },
                     )
@@ -380,7 +535,7 @@ fun App() {
                     )
                     CreateStep.List -> MangaListScreen(
                         mangas = mangas.orEmpty(),
-                        cover = { manga, size -> covers.of(manga, size) },
+                        cover = { manga, size -> pictures.cover(manga, size) },
                         onPick = { openStep(CreateStep.Form, it) },
                         onBack = ::back,
                     )
@@ -390,7 +545,7 @@ fun App() {
                         if (editing == null || manga != null) {
                             MangaFormScreen(
                                 manga = manga,
-                                cover = { it, size -> covers.of(it, size) },
+                                cover = { it, size -> pictures.cover(it, size) },
                                 onPickCover = ::pickCover,
                                 onSave = { save(manga, it) },
                                 onBack = ::back,
