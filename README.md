@@ -20,7 +20,7 @@ From a terminal, with `JAVA_HOME` set to Android Studio's `jbr` folder:
 ```powershell
 # Check before every commit
 cargo test --manifest-path native/Cargo.toml
-.\gradlew assembleDebug
+.\gradlew test assembleDebug
 
 # Install on the connected phone
 .\gradlew installDebug
@@ -51,7 +51,10 @@ app/src/main/java/com/mcfactory/mangareader/
   App.kt        Root: theme, preferences and navigation between screens.
   MainActivity.kt    Starts the app.
 app/src/main/res/    Icons, app name and the window's first color.
-native/         Rust crate `manga_engine`; its exported functions reach Kotlin through UniFFI.
+app/src/test/    Unit tests of the Kotlin side (JUnit).
+native/src/     Rust crate `manga_engine`; what it exports reaches Kotlin through UniFFI.
+  library.rs       The library folder: records (JSON) and files (covers, pages)
+  lib.rs           Engine version
 ```
 
 Not in git, because the build makes them: `app/src/main/jniLibs/` (compiled engine) and `app/build/generated/uniffi/` (Kotlin bindings).
@@ -90,6 +93,8 @@ There are no layers (no repositories, services or use cases). There are **blocks
 | `Segmented`      | Pick one option among 2–4               |
 | `FloatingTabBar` | Floating bottom icon bar                |
 | `GroupedList`    | Grouped list of titles and values       |
+| `SwatchPicker`   | Pick one color circle in a row          |
+| `ColorPicker`    | Pick a free color: square, hue bar, hex |
 | `SectionLabel`   | Small section title                     |
 | `LargeTitle`     | Large screen title                      |
 
@@ -101,3 +106,4 @@ The other blocks of the Flutter version are ported with the requirement that nee
 |---|---|---|---|
 | [UniFFI](https://github.com/mozilla/uniffi-rs) (Rust) | 0.33.0 | Generates the Kotlin side of the Rust engine | `native/`, `native/Engine.kt` |
 | [JNA](https://github.com/java-native-access/jna) | 5.19.1 | Required by the code UniFFI generates | Generated bindings only |
+| [JUnit 4](https://github.com/junit-team/junit4) | 4.13.2 | Kotlin unit tests; not in the app | `app/src/test/` |

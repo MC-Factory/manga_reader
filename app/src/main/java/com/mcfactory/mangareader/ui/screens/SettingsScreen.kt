@@ -1,6 +1,7 @@
 // SCREEN · Settings
-// Composes blocks: LargeTitle, SectionLabel, Surface, Segmented, GroupedList.
-// Changes the theme via a callback.
+// Composes blocks: LargeTitle, SectionLabel, Surface, Segmented,
+// SwatchPicker, ColorPicker, GroupedList. Changes theme and accent color
+// via callbacks.
 
 package com.mcfactory.mangareader.ui.screens
 
@@ -15,8 +16,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.mcfactory.mangareader.R
+import com.mcfactory.mangareader.ui.base.AccentPreset
 import com.mcfactory.mangareader.ui.base.LocalStyle
+import com.mcfactory.mangareader.ui.blocks.ColorPicker
 import com.mcfactory.mangareader.ui.blocks.GroupRow
 import com.mcfactory.mangareader.ui.blocks.GroupedList
 import com.mcfactory.mangareader.ui.blocks.LargeTitle
@@ -24,12 +30,40 @@ import com.mcfactory.mangareader.ui.blocks.SectionLabel
 import com.mcfactory.mangareader.ui.blocks.SegmentOption
 import com.mcfactory.mangareader.ui.blocks.Segmented
 import com.mcfactory.mangareader.ui.blocks.Surface
+import com.mcfactory.mangareader.ui.blocks.Swatch
+import com.mcfactory.mangareader.ui.blocks.SwatchPicker
 
 enum class ThemeMode { System, Light, Dark }
 
+private val rainbow = Brush.sweepGradient(
+    listOf(
+        Color(0xFFFF3B30),
+        Color(0xFFFF9500),
+        Color(0xFFFFCC00),
+        Color(0xFF34C759),
+        Color(0xFF00C7BE),
+        Color(0xFF007AFF),
+        Color(0xFFAF52DE),
+        Color(0xFFFF2D55),
+        Color(0xFFFF3B30),
+    ),
+)
+
+/** `storage` is null until it is known. */
 @Composable
-fun SettingsScreen(themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, engine: String, version: String) {
+fun SettingsScreen(
+    themeMode: ThemeMode,
+    onThemeMode: (ThemeMode) -> Unit,
+    accent: AccentPreset,
+    onAccent: (AccentPreset) -> Unit,
+    storage: String?,
+    engine: String,
+    version: String,
+) {
     val s = LocalStyle.current
+    val presets = AccentPreset.all
+    val current = accent.resolve(s.isDark)
+    val picked = accent.picked
     Column(
         Modifier
             .fillMaxSize()
@@ -48,7 +82,29 @@ fun SettingsScreen(themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, engin
             )
         }
         Spacer(Modifier.height(s.s5))
+        SectionLabel("Accent color")
+        Surface(padding = PaddingValues(horizontal = s.s2, vertical = s.s1)) {
+            Column {
+                SwatchPicker(
+                    swatches = presets.map { Swatch(it.resolve(s.isDark), it.name) } +
+                        Swatch(current, "Custom color", rainbow, R.drawable.ic_add),
+                    selected = if (picked != null) presets.size else presets.indexOf(accent),
+                    onChanged = {
+                        if (it < presets.size) {
+                            onAccent(presets[it])
+                        } else if (picked == null) {
+                            // The free color starts from the current one.
+                            onAccent(AccentPreset.custom(current))
+                        }
+                    },
+                )
+                if (picked != null) {
+                    ColorPicker(picked, { onAccent(AccentPreset.custom(it)) }, Modifier.padding(s.s2))
+                }
+            }
+        }
+        Spacer(Modifier.height(s.s5))
         SectionLabel("Information")
-        GroupedList(listOf(GroupRow("Engine", engine), GroupRow("Version", version)))
+        GroupedList(listOf(GroupRow("Storage", storage), GroupRow("Engine", engine), GroupRow("Version", version)))
     }
 }

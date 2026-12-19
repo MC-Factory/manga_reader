@@ -7,7 +7,7 @@ Source of truth for the project's progress. Updated in the same commit that impl
 1. **Plan:** the requirement is written here (what, criteria, files, verification).
 2. **Approval:** nothing is implemented without the "ok".
 3. **Implementation:** only what belongs to that requirement.
-4. **Verification:** `cargo test` in `native/`, `gradlew assembleDebug` and a check on the phone.
+4. **Verification:** `cargo test` in `native/`, `gradlew test assembleDebug` and a check on the phone.
 5. **Commit:** one per requirement, with its number in the message (`R1: isolated Rust bridge`). Checkboxes and status are updated.
 
 **Statuses:** ⚪ Pending · 🟡 Plan approved · 🔵 In progress · 🟢 Done · ⛔ Replaced
@@ -22,7 +22,7 @@ Source of truth for the project's progress. Updated in the same commit that impl
 | R1 | Isolated Rust bridge | 🟢 Done · replaced by R14 |
 | R14 | Installable PWA (web only, no Rust) | ⛔ Replaced by R16 |
 | R16 | Android app with a Rust engine (base) | 🔵 In progress (Android Studio and GitHub checks left) |
-| R2 | Local storage on the device | ⚪ Pending (plan ready, native) |
+| R2 | Local storage on the device | 🟢 Done |
 | R3 | Create and edit manga | ⚪ Pending (Flutter version in history) |
 | R4 | Manga view and chapter list | ⚪ Pending (Flutter version in history) |
 | R5 | Create chapter from images or CBZ/ZIP | ⚪ Pending (Flutter version in history) |
@@ -153,7 +153,7 @@ The table is in the planned order. Since R16 the app is a native Android app (Ko
 ---
 
 ## R2 · Local storage on the device
-**Status:** ⚪ Pending (plan ready, native) · **Commit:** —
+**Status:** 🟢 Done · **Commit:** `R2: Local storage on the device (native)`
 
 > The Flutter version (IndexedDB in the browser) is in the git history at `e432921`. This is the native plan.
 
@@ -162,14 +162,14 @@ The table is in the planned order. Since R16 the app is a native Android app (Ko
 **Visible result:** the theme and the accent color, including a free color, are kept after closing the app. Settings › Information › Storage shows "Only on this device" and how much the library takes.
 
 **Acceptance criteria**
-- [ ] The engine opens a library folder inside the app's private storage (`filesDir/library`) and creates it if it is missing
-- [ ] Records by kind (`manga`, `chapter`): put, get, list, delete. Each one is a JSON file written safely (write to a temporary file, then rename), so closing the app in the middle never leaves a broken record
-- [ ] Files (covers, pages): save from bytes, copy from a picked file without loading it into memory, delete, and give back their path so images load straight from disk
-- [ ] A broken or unreadable record is skipped, not a crash
-- [ ] Engine calls run off the main thread, so the screen never freezes
-- [ ] Settings › Accent color: the five system colors, Monochrome and a free color (saturation/brightness square, hue bar and hex), as in the Flutter version; the choice is kept after closing the app and a free color comes back with the same hex
-- [ ] Settings › Information › Storage: "Only on this device" and the size of the library ("0 B" when empty)
-- [ ] If the library cannot be opened, the app still starts and Settings says "Storage not available"
+- [x] The engine opens a library folder inside the app's private storage (`filesDir/library`) and creates it if it is missing
+- [x] Records by kind (`manga`, `chapter`): put, get, list, delete. Each one is a JSON file written safely (write to a temporary file, then rename), so closing the app in the middle never leaves a broken record
+- [x] Files (covers, pages): save from bytes, copy from a picked file without loading it into memory, delete, and give back their path so images load straight from disk
+- [x] A broken or unreadable record is skipped, not a crash
+- [x] Engine calls run off the main thread, so the screen never freezes
+- [x] Settings › Accent color: the five system colors, Monochrome and a free color (saturation/brightness square, hue bar and hex), as in the Flutter version; the choice is kept after closing the app and a free color comes back with the same hex
+- [x] Settings › Information › Storage: "Only on this device" and the size of the library ("0 B" when empty)
+- [x] If the library cannot be opened, the app still starts and Settings says "Storage not available"
 
 **Plan**
 
@@ -189,6 +189,14 @@ The table is in the planned order. Since R16 the app is a native Android app (Ko
 **Verification:** `cargo test`, `gradlew test assembleDebug`; on the phone: pick an accent color and a free color, close the app from recent apps, open it again: same theme and color; Settings shows the storage row.
 
 **Packages to approve:** JUnit 4 for the Kotlin unit tests (test only, not in the app).
+
+**Notes from the implementation**
+- The exported object is called `MangaLibrary`, not `Library`: JNA has a class with that name and the generated bindings did not compile.
+- `open` also clears temporary files left by a write that never finished.
+- The engine skips records that are empty or not text; `Engine.kt` gives records as `JSONObject` and skips those whose JSON is broken.
+- Android gives a picked file as a stream, not as a path, so `Engine.copyFile` first writes it to a temporary file in the app's cache. It is never whole in memory, but for a moment it takes twice its size on disk.
+- Nothing in the app creates records or files yet. Those calls were checked on the phone with a throwaway build: records, broken record, files, and a 100 MB copy with less than 1 MB of extra memory.
+- Checked on a Galaxy SM-S948B with Android 16: a preset and a free color kept after force-stopping the app, light and dark, and "Storage not available" when the folder cannot be opened.
 
 **Out of scope:** creating mangas and chapters (R3, R5); backup (R15); deleting (R13).
 

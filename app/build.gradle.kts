@@ -36,6 +36,8 @@ dependencies {
     implementation("androidx.core:core:1.19.1")
     // Needed by the Kotlin code that UniFFI generates.
     implementation("net.java.dev.jna:jna:5.19.1@aar")
+
+    testImplementation("junit:junit:4.13.2")
 }
 
 // ---- Rust engine (native/) ----
