@@ -28,7 +28,7 @@ jobs:
         working-directory: native
 
       # cargo-ndk uses the NDK that comes with the runner (ANDROID_NDK_HOME).
-      - run: ./gradlew assembleDebug --console=plain
+      - run: ./gradlew test assembleDebug --console=plain
 
       - uses: actions/upload-artifact@v4
         with:
