@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +50,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import com.mcfactory.mangareader.data.Chapter
 import com.mcfactory.mangareader.data.Manga
 import com.mcfactory.mangareader.data.newestFirst
 import com.mcfactory.mangareader.native.Engine
@@ -62,6 +64,7 @@ import com.mcfactory.mangareader.ui.screens.LibraryScreen
 import com.mcfactory.mangareader.ui.screens.MangaDraft
 import com.mcfactory.mangareader.ui.screens.MangaFormScreen
 import com.mcfactory.mangareader.ui.screens.MangaListScreen
+import com.mcfactory.mangareader.ui.screens.MangaScreen
 import com.mcfactory.mangareader.ui.screens.NewCover
 import com.mcfactory.mangareader.ui.screens.PlaceholderScreen
 import com.mcfactory.mangareader.ui.screens.SettingsScreen
@@ -124,6 +127,16 @@ private suspend fun loadMangas(context: Context): List<Manga> {
     if (!Engine.open(context)) return emptyList()
     return try {
         Engine.list("manga").values.mapNotNull(Manga::fromJson).newestFirst()
+    } catch (_: IOException) {
+        emptyList()
+    }
+}
+
+/** Every chapter on the phone, of all the mangas. Empty if the library cannot be used. */
+private suspend fun loadChapters(context: Context): List<Chapter> {
+    if (!Engine.open(context)) return emptyList()
+    return try {
+        Engine.list("chapter").values.mapNotNull(Chapter::fromJson)
     } catch (_: IOException) {
         emptyList()
     }
@@ -203,6 +216,9 @@ private fun rememberPhotoPicker(): suspend () -> Uri? {
 /** Steps inside the Create tab. */
 private enum class CreateStep { Home, List, Form }
 
+/** What the buttons of later requirements say for now. */
+private const val SOON = "Coming in a later update."
+
 private val tabs = listOf(
     TabItem(R.drawable.ic_library, "Library"),
     TabItem(R.drawable.ic_home, "Home"),
@@ -232,8 +248,17 @@ fun App() {
     var storage by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(tab) { storage = storageText(context) }
 
-    var mangas by remember { mutableStateOf<List<Manga>?>(null) }
-    LaunchedEffect(Unit) { mangas = loadMangas(context) }
+    var chapters by remember { mutableStateOf<List<Chapter>>(emptyList()) }
+    var saved by remember { mutableStateOf<List<Manga>?>(null) }
+    LaunchedEffect(Unit) {
+        chapters = loadChapters(context)
+        saved = loadMangas(context)
+    }
+    // As the screens see them: with their chapters counted.
+    val mangas = remember(saved, chapters) {
+        val counts = chapters.groupingBy { it.mangaId }.eachCount()
+        saved?.map { it.copy(chapters = counts[it.id] ?: 0) }
+    }
     val covers = remember { Covers() }
     val pickPhoto = rememberPhotoPicker()
 
@@ -241,7 +266,20 @@ fun App() {
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var notice by rememberSaveable { mutableStateOf<String?>(null) }
 
+    // The manga whose view is open, over the tab it was opened from.
+    var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    var openEditing by rememberSaveable { mutableStateOf(false) }
+    var openNotice by rememberSaveable { mutableStateOf<String?>(null) }
+    val open = mangas?.find { it.id == openId }
+
+    fun openManga(id: String?) {
+        openId = id
+        openEditing = false
+        openNotice = null
+    }
+
     fun openTab(index: Int) {
+        openManga(null)
         if (index == 2 && tab != 2) {
             step = CreateStep.Home
             notice = null
@@ -256,18 +294,30 @@ fun App() {
     }
 
     fun back() = when {
+        openEditing -> openEditing = false
+        openId != null -> openManga(null)
         tab != 2 || step == CreateStep.Home -> openTab(0)
         step == CreateStep.Form && editing != null -> openStep(CreateStep.List)
         else -> openStep(CreateStep.Home)
     }
-    BackHandler(enabled = tab != 0) { back() }
+    BackHandler(enabled = tab != 0 || openId != null) { back() }
 
     /** Not cancelled halfway if the user leaves the form. */
     suspend fun save(old: Manga?, draft: MangaDraft) = withContext(NonCancellable) {
         val manga = saveManga(old, draft)
-        mangas = (mangas.orEmpty().filter { it.id != manga.id } + manga).newestFirst()
-        openStep(CreateStep.Home)
-        notice = if (old == null) "«${manga.title}» created" else "Changes saved"
+        saved = (saved.orEmpty().filter { it.id != manga.id } + manga).newestFirst()
+        when {
+            openEditing -> {
+                openEditing = false
+                openNotice = "Changes saved"
+            }
+            // The user left the form while it was saving.
+            tab != 2 || step != CreateStep.Form || openId != null -> {}
+            else -> {
+                openStep(CreateStep.Home)
+                if (old == null) openManga(manga.id) else notice = "Changes saved"
+            }
+        }
     }
 
     val density = LocalDensity.current
@@ -282,10 +332,45 @@ fun App() {
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
     val bottom = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
 
+    // The Library keeps its search and position while a manga is open.
+    val places = rememberSaveableStateHolder()
+
     CompositionLocalProvider(LocalStyle provides style) {
         Box(Modifier.fillMaxSize().background(style.bg)) {
-            when (tab) {
-                0 -> LibraryScreen(mangas, { manga, size -> covers.of(manga, size) }, onAdd = { openTab(2) })
+            if (open != null && openEditing) {
+                MangaFormScreen(
+                    manga = open,
+                    cover = { manga, size -> covers.of(manga, size) },
+                    onPickCover = ::pickCover,
+                    onSave = { save(open, it) },
+                    onBack = ::back,
+                )
+            } else if (open != null) {
+                MangaScreen(
+                    manga = open,
+                    chapters = chapters.filter { it.mangaId == open.id },
+                    cover = { manga, size -> covers.of(manga, size) },
+                    notice = openNotice,
+                    onBack = ::back,
+                    onEdit = {
+                        openEditing = true
+                        openNotice = null
+                    },
+                    // R6, R5, R6 and R9.
+                    onContinue = { openNotice = SOON },
+                    onCreateChapter = { openNotice = SOON },
+                    onOpenChapter = { openNotice = SOON },
+                    onEditChapter = { openNotice = SOON },
+                )
+            } else when (tab) {
+                0 -> places.SaveableStateProvider("library") {
+                    LibraryScreen(
+                        mangas = mangas,
+                        cover = { manga, size -> covers.of(manga, size) },
+                        onAdd = { openTab(2) },
+                        onOpenManga = { openManga(it.id) },
+                    )
+                }
                 1 -> PlaceholderScreen("Home", "Continue reading and recents will appear here.")
                 2 -> when (step) {
                     CreateStep.Home -> CreateScreen(
@@ -309,6 +394,12 @@ fun App() {
                                 onPickCover = ::pickCover,
                                 onSave = { save(manga, it) },
                                 onBack = ::back,
+                                onOpenChapters = manga?.let {
+                                    {
+                                        openStep(CreateStep.List)
+                                        openManga(it.id)
+                                    }
+                                },
                             )
                         }
                     }

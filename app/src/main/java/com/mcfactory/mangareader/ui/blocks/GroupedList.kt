@@ -27,12 +27,18 @@ import com.mcfactory.mangareader.R
 import com.mcfactory.mangareader.ui.base.LocalStyle
 import com.mcfactory.mangareader.ui.base.Pressable
 
-/** `value` is the text on the right, `leading` goes on the left. A row with `onPressed` shows a chevron. */
+/**
+ * `value` is the text on the right and `trailing` anything else there (icon,
+ * action); `leading` goes on the left. `dimmed` puts the title in gray. A row
+ * with `onPressed` shows a chevron.
+ */
 class GroupRow(
     val title: String,
     val value: String? = null,
     val subtitle: String? = null,
     val leading: (@Composable () -> Unit)? = null,
+    val trailing: (@Composable () -> Unit)? = null,
+    val dimmed: Boolean = false,
     val onPressed: (() -> Unit)? = null,
 )
 
@@ -61,10 +67,11 @@ private fun RowContent(row: GroupRow, modifier: Modifier = Modifier) {
     ) {
         if (row.leading != null) Box(Modifier.padding(end = s.s3)) { row.leading() }
         Column(Modifier.weight(1f)) {
-            BasicText(row.title, style = s.bodyStrong)
+            BasicText(row.title, style = if (row.dimmed) s.bodyStrong.copy(color = s.muted) else s.bodyStrong)
             if (row.subtitle != null) BasicText(row.subtitle, style = s.caption)
         }
         if (row.value != null) BasicText(row.value, Modifier.padding(start = s.s2), style = s.caption)
+        if (row.trailing != null) Box(Modifier.padding(start = s.s2)) { row.trailing() }
         if (row.onPressed != null) {
             Image(
                 painterResource(R.drawable.ic_chevron_right),

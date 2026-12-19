@@ -58,7 +58,7 @@ class MangaDraft(val title: String, val newCover: NewCover? = null, val removeCo
 /**
  * `manga` is the one being edited; null to create a new one. `onPickCover`
  * opens the picker and gives null if nothing was chosen. It and `onSave` fail
- * with an IOException.
+ * with an IOException. `onOpenChapters` goes to the manga's view; null hides it.
  */
 @Composable
 fun MangaFormScreen(
@@ -67,6 +67,7 @@ fun MangaFormScreen(
     onPickCover: suspend (DpSize) -> NewCover?,
     onSave: suspend (MangaDraft) -> Unit,
     onBack: () -> Unit,
+    onOpenChapters: (() -> Unit)? = null,
 ) {
     val s = LocalStyle.current
     val scope = rememberCoroutineScope()
@@ -171,6 +172,15 @@ fun MangaFormScreen(
                 note,
                 Modifier.fillMaxWidth().padding(top = s.s2).semantics { liveRegion = LiveRegionMode.Polite },
                 style = s.caption.copy(textAlign = TextAlign.Center),
+            )
+        }
+        if (onOpenChapters != null) {
+            BlockButton(
+                label = "See chapters and add one",
+                onPressed = onOpenChapters.takeUnless { busy },
+                modifier = Modifier.padding(top = s.s2),
+                kind = BlockButtonKind.Plain,
+                expand = true,
             )
         }
     }

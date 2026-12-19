@@ -46,7 +46,7 @@ app/src/main/java/com/mcfactory/mangareader/
     Pressable.kt     Touch behavior (shrink on press, semantics)
   ui/blocks/    Building blocks. One file = one independent component.
   ui/screens/   Screens. They only compose blocks.
-  data/         Plain data (Manga): JSON, order and search.
+  data/         Plain data (Manga, Chapter): JSON, order and search.
   native/
     Engine.kt        The only door to the Rust engine
   App.kt        Root: theme, preferences and navigation between screens.
@@ -104,6 +104,7 @@ There are no layers (no repositories, services or use cases). There are **blocks
 | `CoverImage`       | Cover at a fixed size, or a flat color  |
 | `CoverCard`        | Cover with title and subtitle below     |
 | `Notice`           | Short notice in the accent color        |
+| `TagText`          | Short bold label in the accent color    |
 | `SearchField`      | Search field                            |
 | `ChipBar`          | Row of filters, one selected            |
 | `CircleIconButton` | Round icon-only button                  |

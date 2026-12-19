@@ -19,6 +19,7 @@ class MangaTest {
         cover = "cover-m1-a",
         chapters = 12,
         current = 3,
+        page = 8,
         lists = listOf("fav", "read"),
         created = 1_797_000_000_000,
         updated = 1_797_000_000_001,

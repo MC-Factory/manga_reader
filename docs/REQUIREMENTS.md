@@ -24,7 +24,7 @@ Source of truth for the project's progress. Updated in the same commit that impl
 | R16 | Android app with a Rust engine (base) | 🔵 In progress (Android Studio and GitHub checks left) |
 | R2 | Local storage on the device | 🟢 Done |
 | R3 | Create and edit manga | 🟢 Done |
-| R4 | Manga view and chapter list | ⚪ Pending (plan ready, native) |
+| R4 | Manga view and chapter list | 🟢 Done |
 | R5 | Create chapter from images or CBZ/ZIP | ⚪ Pending (Flutter version in history) |
 | R6 | Reader | ⚪ Pending (Flutter version in history) |
 | R15 | Storage usage and backup | ⚪ Pending (plan to redo for Android) |
@@ -280,7 +280,7 @@ The table is in the planned order. Since R16 the app is a native Android app (Ko
 ---
 
 ## R4 · Manga view and chapter list
-**Status:** ⚪ Pending (plan ready, native) · **Commit:** —
+**Status:** 🟢 Done · **Commit:** `R4: Manga view and chapter list (native)`
 
 > The Flutter version is in the git history at `59939e1`. This is the native plan.
 
@@ -289,15 +289,15 @@ The table is in the planned order. Since R16 the app is a native Android app (Ko
 **Visible result:** tapping a manga in the Library opens its view; with no chapters it says so and invites to create the first one.
 
 **Acceptance criteria**
-- [ ] The view opens from a Library card, from *Edit manga* ("See chapters and add one") and right after creating a manga
-- [ ] Header: cover 112 × 160 (or placeholder), title, "N chapters · reading Ch. X" or "No chapters yet"
-- [ ] *Continue Ch. N* only when there are chapters
-- [ ] Chapter rows, newest first: "Chapter N" (plus its title), "P pages"; read ones in gray with ✓; the current one with "Reading" in the accent color; a pencil button (44 dp, labelled "Edit chapter N")
-- [ ] Empty state: "No chapters yet. Tap «Create chapter» to add the first one."
-- [ ] Back (button or Android's back gesture) returns to where the user came from (Library or Create); *Edit manga* opens the form for this manga and comes back here after saving
-- [ ] The tab bar stays visible and marks the tab the user came from
-- [ ] Library cards show "No chapters" or "Ch. N" from the stored chapters
-- [ ] *Continue*, opening a chapter, editing a chapter and *Create chapter* show "Coming in a later update." until R5, R6 and R9
+- [x] The view opens from a Library card, from *Edit manga* ("See chapters and add one") and right after creating a manga
+- [x] Header: cover 112 × 160 (or placeholder), title, "N chapters · reading Ch. X" or "No chapters yet"
+- [x] *Continue Ch. N* only when there are chapters
+- [x] Chapter rows, newest first: "Chapter N" (plus its title), "P pages"; read ones in gray with ✓; the current one with "Reading" in the accent color; a pencil button (44 dp, labelled "Edit chapter N")
+- [x] Empty state: "No chapters yet. Tap «Create chapter» to add the first one."
+- [x] Back (button or Android's back gesture) returns to where the user came from (Library or Create); *Edit manga* opens the form for this manga and comes back here after saving
+- [x] The tab bar stays visible and marks the tab the user came from
+- [x] Library cards show "No chapters" or "Ch. N" from the stored chapters
+- [x] *Continue*, opening a chapter, editing a chapter and *Create chapter* show "Coming in a later update." until R5, R6 and R9
 
 **Plan**
 
@@ -315,6 +315,16 @@ The table is in the planned order. Since R16 the app is a native Android app (Ko
 - Order newest first, read / current / unread state, header caption ("3 chapters · reading Ch. 2", "No chapters yet"), *Continue* target
 
 **Verification:** `cargo test`, `gradlew test assembleDebug`; on the phone, with three test chapters written through the engine: order, ✓, "Reading", *Continue Ch. 2*; open from the Library and from Edit manga; back to the right tab; light and dark. Test data removed afterwards.
+
+**Notes from the implementation**
+- `GroupedList` got `dimmed` and `trailing` per row, as it had in Flutter. New icon `ic_check`.
+- A chapter record is broken without an id, a manga id or a number; it is skipped and the rest load.
+- A new manga opens its view instead of showing "«Name» created" on the Create home (changes R3). Back from there goes to the Create home.
+- From *Edit manga*, "See chapters and add one" opens the view and back returns to the list of mangas. The link is not shown when the form was opened from the view itself.
+- The Library keeps its search, filter and position while a manga is open and when changing tabs.
+- If the user leaves the form while it is saving, the manga is saved but the app stays where the user went.
+- With chapters but none started, *Continue* goes to the lowest number. The Library card would say "Ch. 0" then, as in Flutter; it cannot happen until chapters can be created, so R5 decides that text.
+- Checked on a Galaxy SM-S948B with Android 16: three chapters written straight into the app's library folder, in mixed order, with the manga on chapter 2. The test data was removed afterwards.
 
 **Out of scope:** creating chapters (R5), the reader (R6), editing chapters (R9), deleting (R13). No new packages.
 

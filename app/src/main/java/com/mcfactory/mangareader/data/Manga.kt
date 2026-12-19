@@ -13,10 +13,12 @@ data class Manga(
     val title: String,
     /** Id of the cover file in the library; null without a cover. */
     val cover: String? = null,
-    /** Number of chapters. */
+    /** Number of chapters; the app counts the stored ones. */
     val chapters: Int = 0,
     /** Number of the chapter being read; 0 when none. */
     val current: Int = 0,
+    /** Page being read in that chapter; 0 is the first one. */
+    val page: Int = 0,
     val lists: List<String> = emptyList(),
     /** Milliseconds since 1970. */
     val created: Long = 0,
@@ -34,6 +36,7 @@ data class Manga(
         "cover" to cover,
         "chapters" to chapters,
         "current" to current,
+        "page" to page,
         "lists" to lists,
         "created" to created,
         "updated" to updated,
@@ -66,6 +69,7 @@ data class Manga(
                 cover = field("cover") as? String,
                 chapters = number("chapters").toInt(),
                 current = number("current").toInt(),
+                page = number("page").toInt(),
                 lists = (field("lists") as? List<*>).orEmpty().filterIsInstance<String>(),
                 created = number("created"),
                 updated = number("updated"),
