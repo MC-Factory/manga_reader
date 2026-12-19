@@ -27,13 +27,13 @@ Source of truth for the project's progress. Updated in the same commit that impl
 | R4 | Manga view and chapter list | ⚪ Pending (Flutter version in history) |
 | R5 | Create chapter from images or CBZ/ZIP | ⚪ Pending (Flutter version in history) |
 | R6 | Reader | ⚪ Pending (Flutter version in history) |
-| R15 | Storage usage and backup | ⚪ Pending (plan ready) |
+| R15 | Storage usage and backup | ⚪ Pending (plan to redo for Android) |
 | R10 | Home: continue reading and recents | ⚪ Pending |
 | R9 | Edit chapter | ⚪ Pending |
 | R13 | Delete mangas and chapters | ⚪ Pending |
 | R12 | User lists | ⚪ Pending |
 | R8 | Export chapter or manga as CBZ | ⚪ Pending |
-| R7 | Import PDF | ⏸ Postponed (needs pdf.js) |
+| R7 | Import PDF | ⏸ Postponed (can be done in Rust now) |
 | R11 | Align existing UI with the design | 🟢 Done |
 
 The table is in the planned order. Since R16 the app is a native Android app (Kotlin, Compose and Rust). R0 to R15 were written for the Flutter version: what they do for the user still holds, but their plans, files and tests refer to that version and are rewritten before each one is redone.
@@ -417,7 +417,9 @@ The table is in the planned order. Since R16 the app is a native Android app (Ko
 ---
 
 ## R15 · Storage usage and backup
-**Status:** ⚪ Pending (plan ready) · **Commit:** —
+**Status:** ⚪ Pending · **Commit:** —
+
+> The plan below was written for the web version (IndexedDB, Blob, `navigator.share`) and was never implemented. The criteria still describe what the user gets; the plan is rewritten for Android (Rust writes the ZIP, the system *Save as* dialog picks where) before R15 starts.
 
 **What:** Settings › Storage shows the space the app uses and what is left (`navigator.storage.estimate()`), and whether storage is persistent. *Export backup* saves everything (mangas, chapters, pages, progress, preferences) to one file that goes to Files or iCloud Drive; *Import backup* restores it.
 
