@@ -26,7 +26,7 @@ Source of truth for the project's progress. Updated in the same commit that impl
 | R3 | Create and edit manga | 🟢 Done |
 | R4 | Manga view and chapter list | 🟢 Done |
 | R5 | Create chapter from images or CBZ/ZIP | 🟢 Done |
-| R6 | Reader | ⚪ Pending (Flutter version in history) |
+| R6 | Reader | ⚪ Pending (plan ready, native) |
 | R15 | Storage usage and backup | ⚪ Pending (plan to redo for Android) |
 | R10 | Home: continue reading and recents | ⚪ Pending |
 | R9 | Edit chapter | ⚪ Pending |
@@ -386,55 +386,44 @@ The table is in the planned order. Since R16 the app is a native Android app (Ko
 ---
 
 ## R6 · Reader
-**Status:** ⚪ Pending, to be redone natively (Flutter version in history; what follows describes it) · **Commit:** `R6: Reader`
+**Status:** ⚪ Pending (plan ready, native) · **Commit:** —
 
-**What:** full-screen page, one tap shows or hides controls, Manga, Western and Scroll modes, gestures to change page and chapter, hidden scroll bar. The app remembers where the user is in each manga.
+> The Flutter version is in the git history at `3b44134`. This is the native plan.
 
-**Visible result:** tapping a chapter or *Continue Ch. N* opens it full screen; the user reads it page by page or scrolling, moves on to the next chapter, and when coming back the manga reopens on the same page.
+**What:** full-screen page, one tap shows or hides the controls, Manga, Western and Scroll modes, gestures to change page and chapter, no scroll bars. The app remembers where the user is in each manga.
+
+**Visible result:** tapping a chapter or *Continue Ch. N* opens it full screen; the user reads page by page or scrolling, moves on to the next chapter, and when coming back the manga reopens on the same page.
 
 **Acceptance criteria**
-- [x] Opens from a chapter row (at page 1, or at the saved page if it is the current chapter) and from *Continue Ch. N* (at the saved page)
-- [x] The page fills the screen (fit inside, black background in both themes); the tab bar is hidden
-- [x] One tap anywhere shows or hides the controls with a slide (`Hideable`); they are visible when a chapter opens
-- [x] Top bar: back (to the manga's view), manga title and "Chapter N"
-- [x] Bottom bar: arrows, "Page X of Y", progress bar in the accent color and the mode selector (Manga, Western, Scroll); its height is the same in the three modes
-- [x] Manga (default): swipe right or the left arrow goes to the next page; progress fills from right to left
-- [x] Western: swipe left or the right arrow goes to the next page; progress fills from left to right
-- [x] Scroll: pages one below another, scroll down; the counter follows the visible page; no arrows
-- [x] Changing chapter: in Manga and Western, going past the last page opens the next chapter and the counter says so for a moment ("Chapter N+1"); going back from page 1 opens the previous one at its last page. In Scroll, pulling again at the end (or the start) changes chapter, only if the user was already at the edge before the gesture. At the last chapter nothing happens and the counter says "Last chapter"
-- [x] No scroll bars
-- [x] The chosen mode is kept on the device for all mangas
-- [x] Progress is saved: the manga keeps the current chapter and page; the chapters before it show as read (✓) in the manga's view, and *Continue* opens the same page after closing the app
-- [x] Memory stays low with long chapters: only the visible page and its neighbours are loaded, decoded no wider than the screen
+- [ ] Opens from a chapter row (page 1, or the saved page if it is the current chapter) and from *Continue Ch. N* (the saved page)
+- [ ] The page fills the screen (fit inside, black background in both themes); the tab bar is hidden; Android's status and navigation bars hide while reading and come back with a swipe from the edge; the screen does not turn off while reading
+- [ ] One tap anywhere shows or hides the controls with a slide; they are visible when a chapter opens
+- [ ] Top bar: back (to the manga's view), manga title and "Chapter N"; Android's back gesture does the same
+- [ ] Bottom bar: arrows, "Page X of Y", progress bar in the accent color and the mode selector (Manga, Western, Scroll); same height in the three modes
+- [ ] Manga (default): swipe right or the left arrow goes to the next page; progress fills from right to left
+- [ ] Western: swipe left or the right arrow goes to the next page; progress fills from left to right
+- [ ] Scroll: pages one below another, scroll down; the counter follows the page in the middle of the screen; no arrows
+- [ ] Changing chapter: past the last page opens the next chapter and the counter says "Chapter N+1" for a moment; back from page 1 opens the previous one at its last page; in Scroll, pulling again at the edge does it, only if the user was already at the edge when the drag began; at the ends: "Last chapter" / "First chapter"
+- [ ] The chosen mode is kept for all mangas
+- [ ] Progress is saved (current chapter and page): earlier chapters show ✓, *Continue* opens the same page after closing the app, and the Library card shows "Ch. N"
+- [ ] Memory stays low with long chapters: only the visible page and its neighbours are decoded, no larger than the screen
 
 **Plan**
 
 | Item | Change | Files |
 |---|---|---|
-| Model | `Manga` gets `page` (page index in the current chapter, 0 = first) next to `current`; JSON keeps working with old records (missing = 0) | `lib/data/manga.dart` |
-| Blocks | No new block. The bars were first planned as `ReaderBar` and `ReaderTopBar`, but a block may not use other blocks (rule 2), so the screen composes them from `Surface`, `CircleIconButton`, `ProgressLine`, `Segmented` and `Hideable`, like the New chapter selection bar | — |
-| Screen (new) | `ReaderScreen`: receives the chapter list of the manga, start chapter and page, mode, and a page loader (`Future<Uint8List?> Function(String fileId)`). Paged modes use `PageView` (reverse in Manga); Scroll uses a lazy `ListView` with `ScrollConfiguration` without scrollbar and edge detection for changing chapter. Images are `MemoryImage` wrapped in `ResizeImage` to the screen width × pixel ratio; the next and previous pages are preloaded. Reports page and chapter changes and back | `lib/screens/reader_screen.dart` (new) |
-| Settings | `AppSettings` gets `readerMode` (manga, western, scroll), saved in prefs with theme and accent | `app.dart` |
-| App | Opens the reader from the chapter row and *Continue* (replaces the "comes with a later update" notice for those two); hides the tab bar; saves `current` and `page` (debounced, so turning pages fast does not write each time); back returns to the manga's view | `app.dart` |
-| Docs | This file | `docs/REQUIREMENTS.md` |
+| Screen (new) | `ReaderScreen`: Compose `HorizontalPager` (reversed in Manga) and `LazyColumn` for Scroll, both from Compose Foundation (no new package); pages decoded from their file paths with `BitmapFactory` sampling to the screen size, off the main thread, keeping only nearby pages; edge pull detection for chapter change. The bars are composed in the screen from `Surface`, `CircleIconButton`, `Segmented` and two ported blocks | `ui/screens/ReaderScreen.kt` (new) |
+| Blocks (ported) | `ProgressLine` (fills from either side) and `Hideable` (slide in/out) | `ui/blocks/ProgressLine.kt`, `Hideable.kt` (new) |
+| Settings | Reading mode in `SharedPreferences` with theme and accent | `App.kt` |
+| App | Opens the reader from the chapter row and *Continue* (no more "Coming in a later update" for those); hides the tab bar and the system bars, keeps the screen on; saves `current` and `page` through the engine shortly after the page changes and when leaving | `App.kt`, `MainActivity.kt` |
+| Docs | README, this file | `README.md`, `docs/REQUIREMENTS.md` |
 
-**Tests to add** (`test/widget_test.dart`)
-- Tap a chapter: reader opens at "Page 1 of 3", tab bar hidden; tap toggles the controls
-- Manga mode: left arrow goes to page 2, progress reversed; Western: right arrow goes to page 2
-- Past the last page opens the next chapter; at the last chapter shows "Last chapter"
-- Scroll mode shows all pages in a list and no arrows; switching modes keeps the page
-- Mode is saved in prefs; `current` and `page` are saved and *Continue Ch. N* reopens that page; earlier chapters show ✓
-- Old manga records without `page` still load
+**Tests to add** (Kotlin)
+- Arrow direction per mode, progress direction, next and previous page and chapter rules (first/last chapter messages), page kept when switching mode, start page from a row and from *Continue*, mode preference round trip
 
-**Verification:** `check_rules`, `analyze`, `test`; in Chrome at 390 × 844: read the CBZ chapter in the three modes, move to the next chapter, F5 and *Continue*; on the iPhone: swipes, safe areas (notch and home bar) and a long chapter.
+**Verification:** `gradlew test assembleDebug`; on the phone with *Boruto: Two Blue Vortex* chapter 40 (and a second test chapter to check changing chapter, removed afterwards): the three modes, arrows and swipes, tap to hide, system bars, back gesture, force-stop and *Continue* to the same page, light and dark.
 
-**Notes from the implementation**
-- Checked in Chrome at 390 × 844 with the real CBZ chapter: arrow and swipe in Manga, Western keeps the page, Scroll opens at the same page and the counter follows the page under the middle of the screen; "First chapter" and "Last chapter" at the edges; progress kept after F5 and *Continue* reopened page 3.
-- Scroll mode first jumped when scrolling back up, because a page that came back had no height until decoded. Each page now keeps a screen-high placeholder until its size is known, and the screen remembers the sizes already seen.
-- The progress is written 0.6 s after the last page change and when leaving the reader.
-- Changing chapter in Manga and Western uses a pull past the edge too (not only the arrows), with the same "already at the edge" rule as Scroll.
-
-**Out of scope:** pinch to zoom (can be a later requirement), Home's continue reading and recents (R10), editing chapters (R9), marking chapters as read by hand.
+**Out of scope:** pinch to zoom (can be a later requirement), Home's continue reading (R10), editing chapters (R9). No new packages.
 
 ---
 
