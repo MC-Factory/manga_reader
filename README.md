@@ -113,6 +113,8 @@ There are no layers (no repositories, services or use cases). There are **blocks
 | `CircleIconButton` | Round icon-only button                  |
 | `BlockButton`      | Button with text: 3 styles              |
 | `EdgeFade`         | Fades a list under the bars             |
+| `Hideable`         | Slides floating controls in and out     |
+| `ProgressLine`     | Thin progress bar, fills either way     |
 
 The other blocks of the Flutter version are ported with the requirement that needs them.
 

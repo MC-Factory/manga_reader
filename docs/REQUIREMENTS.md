@@ -26,7 +26,7 @@ Source of truth for the project's progress. Updated in the same commit that impl
 | R3 | Create and edit manga | 🟢 Done |
 | R4 | Manga view and chapter list | 🟢 Done |
 | R5 | Create chapter from images or CBZ/ZIP | 🟢 Done |
-| R6 | Reader | ⚪ Pending (plan ready, native) |
+| R6 | Reader | 🟢 Done |
 | R15 | Storage usage and backup | ⚪ Pending (plan to redo for Android) |
 | R10 | Home: continue reading and recents | ⚪ Pending |
 | R9 | Edit chapter | ⚪ Pending |
@@ -386,7 +386,7 @@ The table is in the planned order. Since R16 the app is a native Android app (Ko
 ---
 
 ## R6 · Reader
-**Status:** ⚪ Pending (plan ready, native) · **Commit:** —
+**Status:** 🟢 Done · **Commit:** `R6: Reader (native)`
 
 > The Flutter version is in the git history at `3b44134`. This is the native plan.
 
@@ -395,18 +395,18 @@ The table is in the planned order. Since R16 the app is a native Android app (Ko
 **Visible result:** tapping a chapter or *Continue Ch. N* opens it full screen; the user reads page by page or scrolling, moves on to the next chapter, and when coming back the manga reopens on the same page.
 
 **Acceptance criteria**
-- [ ] Opens from a chapter row (page 1, or the saved page if it is the current chapter) and from *Continue Ch. N* (the saved page)
-- [ ] The page fills the screen (fit inside, black background in both themes); the tab bar is hidden; Android's status and navigation bars hide while reading and come back with a swipe from the edge; the screen does not turn off while reading
-- [ ] One tap anywhere shows or hides the controls with a slide; they are visible when a chapter opens
-- [ ] Top bar: back (to the manga's view), manga title and "Chapter N"; Android's back gesture does the same
-- [ ] Bottom bar: arrows, "Page X of Y", progress bar in the accent color and the mode selector (Manga, Western, Scroll); same height in the three modes
-- [ ] Manga (default): swipe right or the left arrow goes to the next page; progress fills from right to left
-- [ ] Western: swipe left or the right arrow goes to the next page; progress fills from left to right
-- [ ] Scroll: pages one below another, scroll down; the counter follows the page in the middle of the screen; no arrows
-- [ ] Changing chapter: past the last page opens the next chapter and the counter says "Chapter N+1" for a moment; back from page 1 opens the previous one at its last page; in Scroll, pulling again at the edge does it, only if the user was already at the edge when the drag began; at the ends: "Last chapter" / "First chapter"
-- [ ] The chosen mode is kept for all mangas
-- [ ] Progress is saved (current chapter and page): earlier chapters show ✓, *Continue* opens the same page after closing the app, and the Library card shows "Ch. N"
-- [ ] Memory stays low with long chapters: only the visible page and its neighbours are decoded, no larger than the screen
+- [x] Opens from a chapter row (page 1, or the saved page if it is the current chapter) and from *Continue Ch. N* (the saved page)
+- [x] The page fills the screen (fit inside, black background in both themes); the tab bar is hidden; Android's status and navigation bars hide while reading and come back with a swipe from the edge; the screen does not turn off while reading
+- [x] One tap anywhere shows or hides the controls with a slide; they are visible when a chapter opens
+- [x] Top bar: back (to the manga's view), manga title and "Chapter N"; Android's back gesture does the same
+- [x] Bottom bar: arrows, "Page X of Y", progress bar in the accent color and the mode selector (Manga, Western, Scroll); same height in the three modes
+- [x] Manga (default): swipe right or the left arrow goes to the next page; progress fills from right to left
+- [x] Western: swipe left or the right arrow goes to the next page; progress fills from left to right
+- [x] Scroll: pages one below another, scroll down; the counter follows the page in the middle of the screen; no arrows
+- [x] Changing chapter: past the last page opens the next chapter and the counter says "Chapter N+1" for a moment; back from page 1 opens the previous one at its last page; in Scroll, pulling again at the edge does it, only if the user was already at the edge when the drag began; at the ends: "Last chapter" / "First chapter"
+- [x] The chosen mode is kept for all mangas
+- [x] Progress is saved (current chapter and page): earlier chapters show ✓, *Continue* opens the same page after closing the app, and the Library card shows "Ch. N"
+- [x] Memory stays low with long chapters: only the visible page and its neighbours are decoded, no larger than the screen
 
 **Plan**
 
@@ -422,6 +422,16 @@ The table is in the planned order. Since R16 the app is a native Android app (Ko
 - Arrow direction per mode, progress direction, next and previous page and chapter rules (first/last chapter messages), page kept when switching mode, start page from a row and from *Continue*, mode preference round trip
 
 **Verification:** `gradlew test assembleDebug`; on the phone with *Boruto: Two Blue Vortex* chapter 40 (and a second test chapter to check changing chapter, removed afterwards): the three modes, arrows and swipes, tap to hide, system bars, back gesture, force-stop and *Continue* to the same page, light and dark.
+
+**Notes from the implementation**
+- Opening a chapter makes it the current one at once, also when it comes before the one being read: the later chapters stop showing ✓.
+- Android's bars: with the behavior that hides them again by itself, Android gave the back gesture to the page, which turned instead of going back. The reader uses the default behavior and hides the bars again after 3 seconds. A swipe from the top opens the notifications directly.
+- Scroll reads the size of every page (not the images) before showing the list, so nothing jumps while pages load.
+- In Scroll the counter says the last page when the list is at its end, even if that page does not reach the middle of the screen.
+- The engine is not changed: `Engine.kt` decodes the pages to the size they have on the screen.
+- The place is saved 600 ms after the last page turn, when leaving the reader and when the app goes to the background.
+- New tests: 9 for the reader's rules and 1 for the mode preference. That the page is kept when switching mode was checked on the phone, since the unit tests do not draw screens.
+- Checked on a Galaxy SM-S948B with Android 16: the three modes with a real 40-page chapter, and changing chapter (arrows, swipes and pulls) with a separate test manga, removed afterwards. Scrolling through the 40 pages took the app from 290 to 376 MB (debug build).
 
 **Out of scope:** pinch to zoom (can be a later requirement), Home's continue reading (R10), editing chapters (R9). No new packages.
 

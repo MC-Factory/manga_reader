@@ -10,8 +10,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.util.Size
 import java.io.File
 import java.io.IOException
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -153,6 +155,33 @@ object Engine {
     /** The same for an image that is not saved yet. */
     suspend fun image(bytes: ByteArray, width: Int, height: Int): Bitmap? = withContext(Dispatchers.Default) {
         decode(width, height) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, it) }
+    }
+
+    /**
+     * A page as large as it can be inside `width` x `height` pixels, never
+     * larger than the file. Null if missing or broken.
+     */
+    suspend fun page(id: String, width: Int, height: Int): Bitmap? = call {
+        val path = filePath(id) ?: return@call null
+        val size = imageSize(path) ?: return@call null
+        val scale = minOf(width / size.width.toFloat(), height / size.height.toFloat(), 1f)
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = 1
+            while (scale * inSampleSize * 2 <= 1f) inSampleSize *= 2
+            // The decoder does the rest of the reduction, with these two as a fraction.
+            inDensity = size.width / inSampleSize
+            inTargetDensity = (size.width * scale).roundToInt().coerceAtLeast(1)
+        }
+        BitmapFactory.decodeFile(path, options)
+    }
+
+    /** Size in pixels of each image file, without decoding it. Null for the missing or broken ones. */
+    suspend fun imageSizes(ids: List<String>): List<Size?> = call { ids.map { id -> filePath(id)?.let(::imageSize) } }
+
+    private fun imageSize(path: String): Size? {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        val _ = BitmapFactory.decodeFile(path, options)
+        return if (options.outWidth > 0 && options.outHeight > 0) Size(options.outWidth, options.outHeight) else null
     }
 
     /** Bytes the whole library takes. */

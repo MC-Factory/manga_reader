@@ -70,6 +70,10 @@ fun List<Chapter>.latestFirst() = sortedByDescending { it.number }
 fun List<Chapter>.continueAt(manga: Manga): Int? =
     if (manga.current > 0 && isNotEmpty()) manga.current else minOfOrNull { it.number }
 
+/** Page where a chapter opens: the saved one if it is being read, or else the first. */
+fun Chapter.startPage(manga: Manga): Int =
+    if (number == manga.current) manga.page.coerceIn(0, pages.lastIndex.coerceAtLeast(0)) else 0
+
 /** "3 chapters · reading Ch. 2" or "No chapters yet". */
 fun List<Chapter>.summary(manga: Manga): String {
     if (isEmpty()) return "No chapters yet"

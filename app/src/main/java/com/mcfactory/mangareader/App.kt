@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.text.format.Formatter
 import android.util.LruCache
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -24,13 +25,17 @@ import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.areNavigationBarsVisible
+import androidx.compose.foundation.layout.areStatusBarsVisible
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -55,11 +60,17 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.mcfactory.mangareader.data.Chapter
 import com.mcfactory.mangareader.data.ChapterDraft
 import com.mcfactory.mangareader.data.Manga
+import com.mcfactory.mangareader.data.continueAt
 import com.mcfactory.mangareader.data.newestFirst
 import com.mcfactory.mangareader.data.nextNumber
+import com.mcfactory.mangareader.data.startPage
 import com.mcfactory.mangareader.native.Engine
 import com.mcfactory.mangareader.ui.base.AccentPreset
 import com.mcfactory.mangareader.ui.base.LocalStyle
@@ -76,13 +87,19 @@ import com.mcfactory.mangareader.ui.screens.MangaScreen
 import com.mcfactory.mangareader.ui.screens.NewCover
 import com.mcfactory.mangareader.ui.screens.PagesSource
 import com.mcfactory.mangareader.ui.screens.PlaceholderScreen
+import com.mcfactory.mangareader.ui.screens.ReaderMode
+import com.mcfactory.mangareader.ui.screens.ReaderScreen
 import com.mcfactory.mangareader.ui.screens.SettingsScreen
 import com.mcfactory.mangareader.ui.screens.ThemeMode
 import java.io.IOException
 import kotlin.random.Random
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -94,6 +111,9 @@ internal class AppSettings(private val prefs: SharedPreferences) {
         ThemeMode.entries.find { it.name == prefs.getString("theme", null) } ?: ThemeMode.System,
     )
     private var color by mutableStateOf(readAccent())
+    private var reader by mutableStateOf(
+        ReaderMode.entries.find { it.name == prefs.getString("reader", null) } ?: ReaderMode.Manga,
+    )
 
     var themeMode: ThemeMode
         get() = mode
@@ -110,6 +130,14 @@ internal class AppSettings(private val prefs: SharedPreferences) {
                 .putString("accent", value.id)
                 .putString("color", value.picked?.let { "#%06X".format(it.toArgb() and 0xFFFFFF) })
                 .apply()
+        }
+
+    /** The same for all the mangas. */
+    var readerMode: ReaderMode
+        get() = reader
+        set(value) {
+            reader = value
+            prefs.edit().putString("reader", value.name).apply()
         }
 
     private fun readAccent(): AccentPreset {
@@ -220,6 +248,20 @@ private suspend fun discardDraft(id: String) = withContext(NonCancellable) {
     }
 }
 
+/** A page for the reader, which keeps it only while it needs it. Null if it cannot be read. */
+private suspend fun readPage(file: String, width: Int, height: Int): ImageBitmap? = try {
+    Engine.page(file, width, height)?.asImageBitmap()?.apply { prepareToDraw() }
+} catch (_: IOException) {
+    null
+}
+
+/** Width / height of each page; null for the ones that cannot be read. */
+private suspend fun pageRatios(files: List<String>): List<Float?> = try {
+    Engine.imageSizes(files).map { size -> size?.let { it.width / it.height.toFloat() } }
+} catch (_: IOException) {
+    files.map { null }
+}
+
 /** Covers and pages read from disk when they are shown; the latest ones stay in memory. */
 private class Pictures {
     private val recent = object : LruCache<String, ImageBitmap>((Runtime.getRuntime().maxMemory() / 6).toInt()) {
@@ -276,6 +318,12 @@ private val imageTypes = arrayOf("image/jpeg", "image/png", "image/webp", "image
 /** Steps inside the Create tab. */
 private enum class CreateStep { Home, List, Form }
 
+/** How long after turning a page the place is saved, in milliseconds. */
+private const val PROGRESS_DELAY = 600L
+
+/** How long the system bars stay over the reader, in milliseconds. */
+private const val BARS_TIME = 3000L
+
 /** What the buttons of later requirements say for now. */
 private const val SOON = "Coming in a later update."
 
@@ -301,8 +349,6 @@ fun App() {
         context.getSystemService(UiModeManager::class.java).contrast >= 0.5f
     val accent = settings.accent.resolve(dark)
     val style = if (dark) StyleData.dark(accent, highContrast) else StyleData.light(accent, highContrast)
-
-    SystemBars(dark)
 
     // Opens the library at the start and measures it again on every tab change.
     var storage by remember { mutableStateOf<String?>(null) }
@@ -341,6 +387,63 @@ fun App() {
     var draftId by remember { mutableStateOf<String?>(null) }
     var savingChapter by remember { mutableStateOf(false) }
 
+    // Number of the chapter open in the reader, over the view of the manga.
+    var reading by rememberSaveable { mutableStateOf<Int?>(null) }
+    val openChapters = chapters.filter { it.mangaId == openId }
+    val readingChapter = openChapters.find { it.number == reading }
+    val inReader = open != null && readingChapter != null
+
+    SystemBars(dark || inReader)
+    if (inReader) FullScreen()
+
+    // The manga whose place is not written yet.
+    var unsaved by remember { mutableStateOf<String?>(null) }
+    val progressJob = remember { arrayOfNulls<Job>(1) }
+    val progressLock = remember { Mutex() }
+
+    suspend fun saveProgress() = withContext(NonCancellable) {
+        // One at a time, so the last one written is the newest.
+        progressLock.withLock {
+            val manga = saved?.find { it.id == unsaved } ?: return@withLock
+            unsaved = null
+            try {
+                Engine.put("manga", manga.id, manga.toJson())
+            } catch (_: IOException) {
+                // Reading goes on; the next page saves the place again.
+            }
+        }
+    }
+
+    /** Remembers the place at once and writes it shortly after, not on every page. */
+    fun progress(id: String, chapter: Chapter, page: Int) {
+        val manga = saved?.find { it.id == id } ?: return
+        reading = chapter.number
+        if (manga.current == chapter.number && manga.page == page) return
+        saved = saved?.map { if (it.id == id) it.copy(current = chapter.number, page = page) else it }
+        unsaved = id
+        progressJob[0]?.cancel()
+        progressJob[0] = scope.launch {
+            delay(PROGRESS_DELAY)
+            saveProgress()
+        }
+    }
+
+    fun saveProgressNow() {
+        progressJob[0]?.cancel()
+        scope.launch { saveProgress() }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { saveProgressNow() }
+
+    fun openReader(chapter: Chapter) {
+        reading = chapter.number
+        openNotice = null
+    }
+
+    fun closeReader() {
+        reading = null
+        saveProgressNow()
+    }
+
     fun closeChapterForm() {
         val left = draftId
         creating = false
@@ -351,6 +454,7 @@ fun App() {
     fun openManga(id: String?) {
         closeChapterForm()
         openId = id
+        reading = null
         openEditing = false
         openNotice = null
     }
@@ -371,6 +475,7 @@ fun App() {
     }
 
     fun back() = when {
+        reading != null -> closeReader()
         creating -> closeChapterForm()
         openEditing -> openEditing = false
         openId != null -> openManga(null)
@@ -484,12 +589,24 @@ fun App() {
                     onSave = { save(open, it) },
                     onBack = ::back,
                 )
+            } else if (open != null && readingChapter != null) {
+                ReaderScreen(
+                    title = open.title,
+                    chapters = openChapters,
+                    chapter = readingChapter.number,
+                    page = readingChapter.startPage(open),
+                    mode = settings.readerMode,
+                    loadPage = ::readPage,
+                    loadRatios = ::pageRatios,
+                    onMode = { settings.readerMode = it },
+                    onProgress = { chapter, page -> progress(open.id, chapter, page) },
+                    onBack = ::back,
+                )
             } else if (open != null && creating) {
-                val own = chapters.filter { it.mangaId == open.id }
                 ChapterFormScreen(
                     mangaTitle = open.title,
-                    taken = own.map { it.number }.toSet(),
-                    suggested = own.nextNumber(),
+                    taken = openChapters.map { it.number }.toSet(),
+                    suggested = openChapters.nextNumber(),
                     thumb = { page, size -> draftId?.let { pictures.page(it, page, size) } },
                     onPickImages = ::pickPageImages,
                     onPickZip = ::pickPageZip,
@@ -500,7 +617,7 @@ fun App() {
             } else if (open != null) {
                 MangaScreen(
                     manga = open,
-                    chapters = chapters.filter { it.mangaId == open.id },
+                    chapters = openChapters,
                     cover = { manga, size -> pictures.cover(manga, size) },
                     notice = openNotice,
                     onBack = ::back,
@@ -508,13 +625,16 @@ fun App() {
                         openEditing = true
                         openNotice = null
                     },
-                    // R6, R6 and R9.
-                    onContinue = { openNotice = SOON },
+                    onContinue = {
+                        val number = openChapters.continueAt(open)
+                        openChapters.find { it.number == number }?.let(::openReader)
+                    },
                     onCreateChapter = {
                         creating = true
                         openNotice = null
                     },
-                    onOpenChapter = { openNotice = SOON },
+                    onOpenChapter = ::openReader,
+                    // R9.
                     onEditChapter = { openNotice = SOON },
                 )
             } else when (tab) {
@@ -569,15 +689,44 @@ fun App() {
                     version = version,
                 )
             }
-            FloatingTabBar(
-                items = tabs,
-                index = tab,
-                onChanged = ::openTab,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = (bottom - 4.dp).coerceIn(12.dp, 60.dp)),
-            )
+            if (!inReader) {
+                FloatingTabBar(
+                    items = tabs,
+                    index = tab,
+                    onChanged = ::openTab,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = (bottom - 4.dp).coerceIn(12.dp, 60.dp)),
+                )
+            }
         }
+    }
+}
+
+/**
+ * Hides the system bars, which come back for a moment with a swipe from the
+ * edge, and keeps the screen on.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FullScreen() {
+    val window = LocalActivity.current?.window ?: return
+    DisposableEffect(window) {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        // The other behavior gives the back gesture to the page.
+        bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+        bars.hide(WindowInsetsCompat.Type.systemBars())
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose {
+            bars.show(WindowInsetsCompat.Type.systemBars())
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+    val visible = WindowInsets.areStatusBarsVisible || WindowInsets.areNavigationBarsVisible
+    LaunchedEffect(visible) {
+        if (!visible) return@LaunchedEffect
+        delay(BARS_TIME)
+        WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.systemBars())
     }
 }
 

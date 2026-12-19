@@ -3,6 +3,7 @@ package com.mcfactory.mangareader
 import android.content.SharedPreferences
 import androidx.compose.ui.graphics.Color
 import com.mcfactory.mangareader.ui.base.AccentPreset
+import com.mcfactory.mangareader.ui.screens.ReaderMode
 import com.mcfactory.mangareader.ui.screens.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -20,6 +21,17 @@ class AppSettingsTest {
     fun startsWithTheDefaults() {
         assertEquals(ThemeMode.System, reopened().themeMode)
         assertSame(AccentPreset.Blue, reopened().accent)
+        assertEquals(ReaderMode.Manga, reopened().readerMode)
+    }
+
+    @Test
+    fun theReadingModeIsKept() {
+        for (mode in ReaderMode.entries) {
+            AppSettings(prefs).readerMode = mode
+            assertEquals(mode, reopened().readerMode)
+        }
+        prefs.values["reader"] = "Sideways"
+        assertEquals(ReaderMode.Manga, reopened().readerMode)
     }
 
     @Test
